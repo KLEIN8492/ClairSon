@@ -8,6 +8,7 @@ Cahier des charges : version du 2026-12-05. Mode d'emploi utilisateur : `docs/MO
 ```bash
 ./build.sh          # compile tout comme sous Windows 11, teste, crée dist/
 ./build.sh --test   # compile + teste seulement
+./build.sh --publier  # … puis publie la version sur GitHub Releases
 ```
 
 Échoue si la compilation ou un test échoue. Outils : SDK .NET 8 dans `~/.dotnet` (développement seulement ; rien n'est livré).
@@ -37,6 +38,15 @@ Cahier des charges : version du 2026-12-05. Mode d'emploi utilisateur : `docs/MO
   Au-delà de fs/4 (≈ 11–12 kHz), une coupe isolée peut déborder un peu sur la bande voisine ; la courbe affichée reste la réponse réelle.
 - **Capture par application (étape suivante)** : la capture est isolée dans `AudioEngine.OpenCapture/ReadCapture` ;
   la remplacer par `ActivateAudioInterfaceAsync` + `AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS` (build 20348+) ne touche pas au reste.
+
+## Deux façons de livrer le même code
+
+- **`ClairSon.exe`** (`exe/`) : tout `src/` + `exe/Main.cs` compilés en un seul exe .NET Framework 4.8.
+  Au premier double-clic il se copie dans `%APPDATA%\ClairSon\programme` (marque « venu d'Internet » retirée),
+  lance les tests, crée les raccourcis (`/reduit`, `/maj`), puis démarre. La mise à jour (`/maj`) tourne depuis
+  une copie dans `cache/` pour pouvoir remplacer l'exe ; même `Updater` (vérification avant fermeture, retour arrière),
+  paquet `ClairSon-exe-<v>.zip` + `manifest-exe.txt`.
+- **PowerShell** (`scripts/`) : compilation sur le poste, sans exe. Installation en une ligne : `web/installer-web.ps1`.
 
 ## Livraison
 

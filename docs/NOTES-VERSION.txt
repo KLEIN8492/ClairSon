@@ -1,0 +1,4 @@
+Installation plus simple :
+- ClairSon.exe : téléchargez-le et double-cliquez, il s'installe tout seul (sans droits administrateur).
+- Si les .exe sont bloqués : une seule ligne à coller dans PowerShell (voir MODE-EMPLOI.txt, chapitre 2).
+Le traitement du son est inchangé.

@@ -3,6 +3,7 @@
 # Échoue (code ≠ 0) si la compilation ou un seul test échoue (§6).
 #   ./build.sh            compile + teste + crée dist/
 #   ./build.sh --test     compile + teste seulement
+#   ./build.sh --publier  … puis publie la version sur GitHub (dépôt KLEIN8492/ClairSon)
 set -euo pipefail
 cd "$(dirname "$0")"
 DOTNET="${DOTNET:-$HOME/.dotnet/dotnet}"
@@ -18,6 +19,21 @@ if ! out="$("$DOTNET" build build/ClairSon.Check.csproj -c Release --no-incremen
   echo "ÉCHEC : compilation"; exit 1
 fi
 echo "0 erreur, 0 avertissement."
+echo "== ClairSon.exe (même code, un seul fichier à double-cliquer)"
+rm -rf build/exe-out
+if ! out="$("$DOTNET" build exe/ClairSon.Exe.csproj -c Release --no-incremental -warnaserror -v q -nologo -p:ClairSonVersion="$VERSION" -o build/exe-out 2>&1)"; then
+  echo "$out" | grep -E "error|warning" | sed 's/ \[.*//' | sort -u
+  echo "ÉCHEC : compilation de ClairSon.exe"; exit 1
+fi
+python3 - "$VERSION" <<'PY2'
+import sys
+v = sys.argv[1]
+data = open("build/exe-out/ClairSon.exe", "rb").read()
+assert data[:2] == b"MZ", "pas un exécutable Windows"
+assert (v + ".0").encode("utf-16-le") in data, "version absente de ClairSon.exe"
+assert "ClairSon.ExeMain".encode() in data or b"ExeMain" in data, "point d'entrée absent"
+print("ClairSon.exe : version", v, "-", len(data) // 1024, "Ko")
+PY2
 
 echo "== 2/3 Tests sans matériel audio"
 "$DOTNET" run --project tests/ClairSon.Tests.csproj -c Release -v q
@@ -53,6 +69,19 @@ copy("VERSION", os.path.join(stage, "VERSION"), bom=False)
 copy("source-mise-a-jour.txt", os.path.join(stage, "source-mise-a-jour.txt"))
 copy("docs/MODE-EMPLOI.txt", os.path.join(stage, "MODE-EMPLOI.txt"))
 
+# --- ClairSon.exe : l'exe seul (à télécharger) + paquet de mise à jour de l'exe (exe + VERSION)
+exe_src = os.path.join("build", "exe-out", "ClairSon.exe")
+shutil.copyfile(exe_src, os.path.join(dist, "ClairSon.exe"))
+exe_zip = f"ClairSon-exe-{version}.zip"
+with zipfile.ZipFile(os.path.join(dist, exe_zip), "w", zipfile.ZIP_DEFLATED) as z:
+    z.write(exe_src, "ClairSon/ClairSon.exe")
+    z.writestr("ClairSon/VERSION", version + "\r\n")
+exe_sha = hashlib.sha256(open(os.path.join(dist, exe_zip), "rb").read()).hexdigest()
+with open(os.path.join(dist, "manifest-exe.txt"), "w", newline="\r\n") as f:
+    f.write(f"version={version}\nfichier={exe_zip}\nsha256={exe_sha}\n")
+# --- installation en une ligne (lu par « iex » : SANS BOM)
+write_text(os.path.join(dist, "installer-web.ps1"), open("web/installer-web.ps1", encoding="utf-8").read(), False)
+
 def make_zip(path, rename_scripts):
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
         for dirpath, _, files in os.walk(stage):
@@ -74,4 +103,15 @@ with open(os.path.join(dist, "manifest.txt"), "w", newline="\r\n") as f:
 print(f"dist/{zip_name}  (mise à jour, sha256 {sha[:12]}…)")
 print(f"dist/ClairSon-{version}-mail.zip  (envoi par mail)")
 print("dist/manifest.txt  (à publier à côté du zip pour la mise à jour en un double-clic)")
+print("dist/ClairSon.exe + ClairSon-exe-*.zip + manifest-exe.txt  (version exe)")
+print("dist/installer-web.ps1  (installation en une ligne)")
 PY
+
+if [ "${1:-}" = "--publier" ]; then
+  echo "== Publication de v$VERSION sur GitHub"
+  git diff --quiet && git diff --cached --quiet || { echo "ÉCHEC : modifications non enregistrées (git commit d'abord)"; exit 1; }
+  git push -q
+  gh release create "v$VERSION" dist/ClairSon-"$VERSION".zip dist/ClairSon-"$VERSION"-mail.zip dist/manifest.txt \
+    dist/ClairSon.exe dist/ClairSon-exe-"$VERSION".zip dist/manifest-exe.txt dist/installer-web.ps1 \
+    --title "ClairSon $VERSION" --notes-file docs/NOTES-VERSION.txt
+fi

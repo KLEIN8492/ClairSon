@@ -12,7 +12,7 @@ La messagerie refuse les scripts : les fichiers « .ps1 » ont été renommés �
 
 3. Copiez-collez cette ligne puis appuyez sur Entrée :
 
-cd "$HOME\Documents\ClairSon"; Get-ChildItem -Recurse | Unblock-File; Get-ChildItem -Recurse -Filter *.ps1.txt | Rename-Item -NewName { $_.Name -replace '\.txt$','' }; .\Installer.ps1
+Set-Location "$HOME\Documents\ClairSon" -ErrorAction Stop; Get-ChildItem -Recurse | Unblock-File; Get-ChildItem -Recurse -Filter *.ps1.txt | Rename-Item -NewName { $_.Name -replace '\.txt$','' }; .\Installer.ps1
 
    Cette ligne débloque les fichiers venus du mail, leur rend leur nom « .ps1 »
    et lance l'installation (aucun droit administrateur n'est demandé).

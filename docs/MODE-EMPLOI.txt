@@ -21,13 +21,34 @@ Il ne demande aucun droit administrateur et n'installe rien dans Windows.
 
 2. INSTALLATION (une seule fois, sans droits administrateur)
 ------------------------------------------------------------
-a) Copiez le dossier ClairSon où vous voulez, par exemple dans « Documents ».
-b) Ouvrez le dossier, clic droit sur « Installer.ps1 » > « Exécuter avec PowerShell ».
+Page de téléchargement : https://github.com/KLEIN8492/ClairSon/releases/latest
+
+LE PLUS SIMPLE — ClairSon.exe
+a) Téléchargez « ClairSon.exe » et double-cliquez dessus.
+b) Si Windows affiche « Windows a protégé votre ordinateur » :
+   cliquez « Informations complémentaires » puis « Exécuter quand même ».
+c) ClairSon s'installe tout seul (environ 10 secondes) : il se copie dans
+   %APPDATA%\ClairSon\programme, vérifie le traitement du son (sans rien jouer),
+   crée sur le Bureau « ClairSon » et « Mettre à jour ClairSon », active le démarrage
+   automatique, puis s'ouvre. Le fichier téléchargé peut ensuite être supprimé.
+   Si l'entreprise interdit les .exe, Windows refuse de l'ouvrir : passez à la méthode suivante.
+
+SI LE .EXE EST BLOQUÉ — une ligne dans PowerShell
+a) Menu Démarrer, tapez PowerShell, ouvrez « Windows PowerShell ».
+b) Copiez-collez cette ligne (en entier) puis appuyez sur Entrée :
+
+[Net.ServicePointManager]::SecurityProtocol='Tls12';$w=New-Object Net.WebClient;$w.Proxy.Credentials=[Net.CredentialCache]::DefaultCredentials;iex ([Text.Encoding]::UTF8.GetString($w.DownloadData('https://github.com/KLEIN8492/ClairSon/releases/latest/download/installer-web.ps1')))
+
+c) Elle télécharge ClairSon dans Documents\ClairSon, le vérifie et l'installe.
+   Rien à extraire, rien à débloquer.
+
+SANS INTERNET — le zip
+a) Clic droit sur le zip > Propriétés > cochez « Débloquer » > OK (AVANT d'extraire).
+b) Clic droit > « Extraire tout… », puis dans le dossier ClairSon :
+   clic droit sur « Installer.ps1 » > « Exécuter avec PowerShell ».
    Si vous avez reçu ClairSon par mail, suivez plutôt LISEZ-MOI-EN-PREMIER.txt.
-c) L'installation : débloque les fichiers, compile ClairSon, vérifie le traitement du son
-   (sans rien jouer), crée sur le Bureau « ClairSon » et « Mettre à jour ClairSon »,
-   active le démarrage automatique, puis lance ClairSon.
-d) Au premier lancement, choisissez la sortie stéréo des prothèses dans « Sortie ».
+
+Au premier lancement, choisissez la sortie stéréo des prothèses dans « Sortie ».
 
 Ensuite, ClairSon démarre seul à l'ouverture de session, réduit près de l'horloge.
 
@@ -124,13 +145,16 @@ L'adresse de mise à jour est dans le fichier « source-mise-a-jour.txt ».
 
 8. DÉSINSTALLATION
 ------------------
-Clic droit sur « Desinstaller.ps1 » > « Exécuter avec PowerShell ».
-Il ferme ClairSon, supprime les raccourcis (Bureau et démarrage automatique) et vous
-demande s'il faut aussi supprimer vos réglages. Supprimez ensuite le dossier ClairSon.
+Version .exe : touche Windows + R, collez la ligne suivante, Entrée :
+    "%APPDATA%\ClairSon\programme\ClairSon.exe" /desinstaller
+Version PowerShell : clic droit sur « Desinstaller.ps1 » > « Exécuter avec PowerShell ».
+ClairSon est fermé et ses raccourcis (Bureau et démarrage automatique) supprimés.
+Supprimez ensuite le dossier de ClairSon.
 
 
 9. EMPLACEMENTS
 ---------------
-Application : le dossier où vous l'avez copiée (avec « cache » et « sauvegardes »).
+Application : .exe : %APPDATA%\ClairSon\programme ; PowerShell : le dossier où vous l'avez copiée
+              (avec « cache » et « sauvegardes »).
 Réglages     : %APPDATA%\ClairSon  (reglages.txt, prereglages.txt : fichiers texte lisibles).
 Raccourcis   : Bureau ; dossier Démarrage de Windows.

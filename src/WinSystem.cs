@@ -19,8 +19,19 @@ namespace ClairSon
         /// Ligne de commande qui ne laisse jamais de console visible, même si Windows Terminal est le terminal par défaut :
         /// conhost.exe --headless héberge PowerShell sans fenêtre.
         /// </summary>
+        /// <summary>Version « ClairSon.exe » : chemin de l'exe installé. null = version PowerShell.</summary>
+        public static string ExePath;
+
         public static void Command(string appDir, string script, string args, out string exe, out string arguments)
         {
+            if (ExePath != null)
+            {
+                exe = ExePath;
+                if (string.Equals(script, "MettreAJour.ps1", StringComparison.OrdinalIgnoreCase)) arguments = "/maj";
+                else if (args != null && args.IndexOf("-Reduit", StringComparison.OrdinalIgnoreCase) >= 0) arguments = "/reduit";
+                else arguments = "";
+                return;
+            }
             string sys = Environment.GetFolderPath(Environment.SpecialFolder.System);
             string ps = Path.Combine(sys, @"WindowsPowerShell\v1.0\powershell.exe");
             exe = Path.Combine(sys, "conhost.exe");
@@ -44,9 +55,10 @@ namespace ClairSon
                     lt.InvokeMember("Arguments", BindingFlags.SetProperty, null, lnk, new object[] { arguments });
                     lt.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, lnk, new object[] { appDir });
                     lt.InvokeMember("Description", BindingFlags.SetProperty, null, lnk, new object[] { description });
-                    string ico = Path.Combine(appDir, "ClairSon.ico");
+                    string ico = ExePath ?? Path.Combine(appDir, "ClairSon.ico");
                     if (File.Exists(ico)) lt.InvokeMember("IconLocation", BindingFlags.SetProperty, null, lnk, new object[] { ico + ",0" });
-                    lt.InvokeMember("WindowStyle", BindingFlags.SetProperty, null, lnk, new object[] { 7 });
+                    // conhost : fenêtre réduite (7) ; l'exe gère lui-même sa fenêtre (1 = normale)
+                    lt.InvokeMember("WindowStyle", BindingFlags.SetProperty, null, lnk, new object[] { ExePath != null ? 1 : 7 });
                     lt.InvokeMember("Save", BindingFlags.InvokeMethod, null, lnk, null);
                 }
                 finally { Marshal.ReleaseComObject(lnk); }

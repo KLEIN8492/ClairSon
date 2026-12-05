@@ -42,17 +42,24 @@ namespace ClairSon
         public bool VerifyStaging(string stagingDir, out string error)
         {
             error = null;
-            string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
-            ProcessStartInfo si = new ProcessStartInfo(ps,
-                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + Path.Combine(stagingDir, "ClairSon.ps1") + "\" -Verifier");
+            ProcessStartInfo si;
+            if (Shortcuts.ExePath != null)
+                si = new ProcessStartInfo(Path.Combine(stagingDir, "ClairSon.exe"), "/verifier");
+            else
+                si = PsVerify(stagingDir);
             si.UseShellExecute = false; si.CreateNoWindow = true;
             si.RedirectStandardOutput = true; si.RedirectStandardError = true;
             si.WorkingDirectory = stagingDir;
             using (Process p = Process.Start(si))
             {
+                // lecture asynchrone de stderr : évite un blocage si les deux tampons se remplissent
+                System.Text.StringBuilder errBuf = new System.Text.StringBuilder();
+                p.ErrorDataReceived += delegate(object s, DataReceivedEventArgs e) { if (e.Data != null) lock (errBuf) errBuf.AppendLine(e.Data); };
+                p.BeginErrorReadLine();
                 string outText = p.StandardOutput.ReadToEnd();
-                string errText = p.StandardError.ReadToEnd();
                 if (!p.WaitForExit(180000)) { try { p.Kill(); } catch { } error = "la vérification ne s'est pas terminée."; return false; }
+                p.WaitForExit();
+                string errText; lock (errBuf) errText = errBuf.ToString();
                 if (p.ExitCode != 0)
                 {
                     string all = (errText + "\n" + outText).Trim();
@@ -61,6 +68,13 @@ namespace ClairSon
                 }
             }
             return true;
+        }
+
+        static ProcessStartInfo PsVerify(string stagingDir)
+        {
+            string ps = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe");
+            return new ProcessStartInfo(ps,
+                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File \"" + Path.Combine(stagingDir, "ClairSon.ps1") + "\" -Verifier");
         }
 
         static bool InstanceRunning()
@@ -90,12 +104,15 @@ namespace ClairSon
             Shortcuts.Command(appDir, "ClairSon.ps1", "", out exe, out args);
             ProcessStartInfo si = new ProcessStartInfo(exe, args);
             si.UseShellExecute = false; si.CreateNoWindow = true; si.WorkingDirectory = appDir;
-            try { Process.Start(si); } catch { return false; }
+            Process p;
+            try { p = Process.Start(si); } catch { return false; }
             for (int i = 0; i < 150; i++)
             {
                 Thread.Sleep(200);
                 if (InstanceRunning()) return true;
             }
+            // version exe bloquée : on l'arrête pour libérer le fichier avant de remettre l'ancienne version
+            if (Shortcuts.ExePath != null) try { if (p != null && !p.HasExited) { p.Kill(); p.WaitForExit(5000); } } catch { }
             return false;
         }
 
