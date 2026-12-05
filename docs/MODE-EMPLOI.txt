@@ -1,0 +1,136 @@
+ClairSon — mode d'emploi
+========================
+
+ClairSon capte tout le son du PC (Teams, vidéos, navigateur…), le corrige
+(égaliseur, compresseur, limiteur) et l'envoie aux prothèses auditives Bluetooth.
+Il ne demande aucun droit administrateur et n'installe rien dans Windows.
+
+
+1. LE MONTAGE (important)
+-------------------------
+- Sortie par défaut de Windows : les HAUT-PARLEURS DU PC, son coupé.
+  (icône du son près de l'horloge > choisir les haut-parleurs ; couper le son est permis)
+- Dans Teams : micro et haut-parleur DU PC. Si Teams utilise le micro des prothèses,
+  Windows les passe en « mains libres » et la qualité devient celle d'un téléphone.
+- Dans ClairSon, liste « Sortie » : la sortie STÉRÉO des prothèses
+  (pas celle marquée « mains libres » / « Hands-Free »).
+- Ne mettez jamais les prothèses en sortie par défaut de Windows : ce serait un larsen.
+  ClairSon le détecte, arrête l'envoi tout de suite et, si l'option est active
+  (elle l'est par défaut), remet les haut-parleurs du PC en sortie par défaut et reprend.
+
+
+2. INSTALLATION (une seule fois, sans droits administrateur)
+------------------------------------------------------------
+a) Copiez le dossier ClairSon où vous voulez, par exemple dans « Documents ».
+b) Ouvrez le dossier, clic droit sur « Installer.ps1 » > « Exécuter avec PowerShell ».
+   Si vous avez reçu ClairSon par mail, suivez plutôt LISEZ-MOI-EN-PREMIER.txt.
+c) L'installation : débloque les fichiers, compile ClairSon, vérifie le traitement du son
+   (sans rien jouer), crée sur le Bureau « ClairSon » et « Mettre à jour ClairSon »,
+   active le démarrage automatique, puis lance ClairSon.
+d) Au premier lancement, choisissez la sortie stéréo des prothèses dans « Sortie ».
+
+Ensuite, ClairSon démarre seul à l'ouverture de session, réduit près de l'horloge.
+
+
+3. UTILISATION
+--------------
+En haut :
+- L'état (couleur ET texte) et la sortie utilisée :
+    Actif (vert)                    le son passe
+    En veille (bleu)                pas de son : l'envoi est arrêté
+    En pause (gris)                 vous avez demandé la pause
+    En attente des prothèses (orange) absentes ou déconnectées : nouvel essai toutes les 2 s
+    Larsen évité (orange)           les prothèses étaient en sortie par défaut
+    Erreur (rouge)                  message explicite
+- « Sons Windows : oui/non » : les bips de Windows vont-ils aux prothèses ?
+- « Prothèses actives / en pause » : la pause coupe complètement l'envoi ; les prothèses
+  repassent en mode normal et cessent d'amplifier le bruit ambiant. La pause ne survit
+  pas à un redémarrage : ClairSon redémarre toujours actif.
+- « Son traité / Son brut » : pour comparer. En son brut, seul le limiteur agit.
+- « Paramètres » : options et diagnostic.
+
+Préréglages : Plat, Graves +, Voix claire, Teams (fournis, non modifiables) et les vôtres.
+Bouton « Gérer » : enregistrer, enregistrer sous, renommer, supprimer.
+La mention « (modifié) » apparaît dès qu'un réglage diffère du préréglage choisi.
+Le volume ne fait pas partie des préréglages : changer de préréglage ne le modifie pas.
+
+Égaliseur : 31 bandes (tiers d'octave) ou 10 bandes (une par octave ; chaque curseur
+déplace les 3 bandes de son octave). Les deux vues règlent les mêmes valeurs.
+- glisser, ou molette (±0,5 dB), ou flèches du clavier ;
+- double-clic : remet la bande à 0 ;
+- « Remettre à plat » : tout à 0.
+La courbe jaune est la réponse réelle ; le fond bleu est le spectre du son envoyé.
+Le trait vert en bas marque la zone utile des prothèses (250 Hz – 4 kHz).
+
+Compresseur : rapproche les sons faibles et forts (voix plus régulière).
+Le graphe montre ce que fait réellement le traitement : entrée → sortie, avec seuil,
+genou, compensation, volume et plafond du limiteur (−1 dBFS). Le point bleu est le son
+en direct ; il devient un carré rouge marqué « LIMITÉ » quand le limiteur agit.
+
+Sécurité de vos oreilles :
+- le son envoyé ne dépasse JAMAIS −1 dBFS (limiteur toujours actif, même en son brut) ;
+- chaque changement de volume, de préréglage ou de mode se fait en douceur (30 ms au moins) ;
+- au démarrage, le volume reprend votre dernier réglage ;
+- ClairSon ne modifie jamais le volume ni la sourdine de Windows.
+
+Fermer la fenêtre (croix) la réduit près de l'horloge : le son continue.
+Pour arrêter ClairSon : clic droit sur l'icône > Quitter.
+Icône près de l'horloge : double-clic = ouvrir ; clic droit = pause, son brut, sons de
+Windows, préréglages, quitter. Sa couleur suit l'état.
+
+
+4. VEILLE AUTOMATIQUE
+---------------------
+Tant qu'elles reçoivent un flux, même silencieux, les prothèses amplifient le bruit
+ambiant. ClairSon arrête donc l'envoi après 3 secondes sans son (réglable de 1 à 60 s
+dans Paramètres) et le reprend dès que le son revient.
+Limite : le tout début du son qui réveille est perdu (les prothèses mettent 0,5 à 2 s
+à se reconnecter). En réunion, 10 à 20 s évitent des coupures entre les phrases ;
+vous pouvez aussi désactiver la veille.
+Un simple bip de Windows ne réveille pas la veille.
+
+
+5. SONS DE WINDOWS
+------------------
+Sur « non », pendant chaque bip ou notification de Windows, l'envoi vers les prothèses
+est coupé (en 5 ms, avant que le son n'arrive) puis reprend 0,15 s après. Le bip reste
+audible sur les haut-parleurs du PC. Limites : tout l'envoi est coupé pendant le bip,
+voix comprise ; les sons joués par Teams, Outlook ou le navigateur passent toujours.
+
+
+6. AVERTISSEMENTS ET DIAGNOSTIC
+-------------------------------
+Un bandeau apparaît si :
+- la sortie des prothèses est en sourdine ou à volume nul dans Windows ;
+- les prothèses sont en mode « mains libres ».
+Paramètres > Diagnostic : état, sortie, format, latence, compteurs, volume Windows,
+version de Windows… Bouton « Copier le diagnostic » pour l'envoyer au support.
+Journaux (dans %APPDATA%\ClairSon\journaux) :
+- coupures.log : chaque coupure de son, horodatée, avec sa cause ;
+- demarrage.log / erreurs.log : si ClairSon ne démarre pas.
+
+
+7. MISE À JOUR
+--------------
+Double-cliquez « Mettre à jour ClairSon » sur le Bureau.
+La nouvelle version est téléchargée (à travers le proxy de l'entreprise) et vérifiée
+AVANT de fermer ClairSon ; ensuite ClairSon se ferme, les fichiers sont remplacés,
+ClairSon redémarre. En cas d'échec, l'ancienne version est remise en place.
+Vos réglages ne sont jamais touchés. Les fichiers retirés par une nouvelle version sont
+conservés dans le dossier « sauvegardes ». Si vous êtes à jour : « déjà à jour »,
+sans rien fermer.
+L'adresse de mise à jour est dans le fichier « source-mise-a-jour.txt ».
+
+
+8. DÉSINSTALLATION
+------------------
+Clic droit sur « Desinstaller.ps1 » > « Exécuter avec PowerShell ».
+Il ferme ClairSon, supprime les raccourcis (Bureau et démarrage automatique) et vous
+demande s'il faut aussi supprimer vos réglages. Supprimez ensuite le dossier ClairSon.
+
+
+9. EMPLACEMENTS
+---------------
+Application : le dossier où vous l'avez copiée (avec « cache » et « sauvegardes »).
+Réglages     : %APPDATA%\ClairSon  (reglages.txt, prereglages.txt : fichiers texte lisibles).
+Raccourcis   : Bureau ; dossier Démarrage de Windows.

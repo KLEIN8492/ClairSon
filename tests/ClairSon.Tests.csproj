@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Tests sur le Mac : uniquement le code portable, compilé en C# 5 comme sous Windows PowerShell 5.1. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/Dsp.cs;../src/Bridge.cs;../src/Spectrum.cs;../src/Control.cs;../src/Settings.cs;../src/Updater.cs;../src/SelfTest.cs" />
+  </ItemGroup>
+</Project>

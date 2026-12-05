@@ -1,0 +1,6 @@
+# ClairSon — adresse du manifeste de mise à jour (une ligne, sans # au début).
+# Le manifeste « manifest.txt » est produit par build.sh, à côté du zip de la version.
+# Exemple avec les « Releases » GitHub (la dernière version est toujours à la même adresse) :
+#   https://github.com/<compte>/ClairSon/releases/latest/download/manifest.txt
+# Une adresse de partage interne (https://…) convient aussi. Le proxy de l'entreprise est utilisé automatiquement.
+https://github.com/KLEIN8492/ClairSon/releases/latest/download/manifest.txt

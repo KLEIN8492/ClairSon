@@ -1,0 +1,20 @@
+ClairSon reçu par mail — installation
+=====================================
+
+La messagerie refuse les scripts : les fichiers « .ps1 » ont été renommés « .ps1.txt ».
+
+1. Enregistrez le zip, puis clic droit > « Extraire tout… ».
+   Dans la case « Les fichiers seront extraits dans ce dossier », remplacez le texte par :
+       %USERPROFILE%\Documents
+   puis « Extraire ». Vous obtenez le dossier : Documents\ClairSon
+
+2. Ouvrez « Windows PowerShell » (menu Démarrer, tapez PowerShell).
+
+3. Copiez-collez cette ligne puis appuyez sur Entrée :
+
+cd "$HOME\Documents\ClairSon"; Get-ChildItem -Recurse | Unblock-File; Get-ChildItem -Recurse -Filter *.ps1.txt | Rename-Item -NewName { $_.Name -replace '\.txt$','' }; .\Installer.ps1
+
+   Cette ligne débloque les fichiers venus du mail, leur rend leur nom « .ps1 »
+   et lance l'installation (aucun droit administrateur n'est demandé).
+
+4. Suivez ensuite MODE-EMPLOI.txt (chapitre 1 : le montage).
