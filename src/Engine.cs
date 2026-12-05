@@ -147,6 +147,8 @@ namespace ClairSon
         volatile bool manualPause, veilleEnabled = true, sysToAids = true, autoRestore = true;
         volatile int veilleDelayMs = 3000;
         string speakersId = "";
+        string srcKind = "pc", srcApp = "", srcAppName = "", srcDev = "";
+        volatile bool sourceChanged;
 
         sealed class ParamPacket { public ProcessingParams P; public double[] Gains; public double Fs; }
 
@@ -186,6 +188,8 @@ namespace ClairSon
         long framesCaptured, fills, discont;
         bool fillBurst;
         string renderProblem = "", captureProblem = "";
+        bool captureWaiting;   // source absente (application fermée, câble débranché) : attente, pas erreur
+        int capPid;
         AppState lastState = AppState.Stopped;
         bool mutedNotified, feedback, waitNotified, hadProblem;
         double feedbackSince;
@@ -242,6 +246,33 @@ namespace ClairSon
         public void SetAutoRestore(bool on) { autoRestore = on; wakeEvent.Set(); }
         public void SetSpeakersId(string id) { lock (cmdLock) speakersId = id ?? ""; }
         public void RequestRestart() { restartRequested = true; wakeEvent.Set(); }
+
+        /// <summary>Source du son : "pc" (sortie par défaut), "app" (une application et ses processus enfants), "entree" (entrée audio, ex. câble virtuel).</summary>
+        public void SetSource(string kind, string app, string appName, string deviceId)
+        {
+            lock (cmdLock) { srcKind = kind ?? "pc"; srcApp = app ?? ""; srcAppName = appName ?? ""; srcDev = deviceId ?? ""; }
+            sourceChanged = true; wakeEvent.Set();
+        }
+
+        public List<DeviceInfo> ListInputs()
+        {
+            try
+            {
+                IMMDeviceEnumerator en = Devices.NewEnumerator();
+                try { return Devices.ListCapture(en); } finally { Marshal.ReleaseComObject(en); }
+            }
+            catch { return new List<DeviceInfo>(); }
+        }
+
+        public List<AudioApp> ListApps()
+        {
+            try
+            {
+                IMMDeviceEnumerator en = Devices.NewEnumerator();
+                try { return AudioApps.List(en); } finally { Marshal.ReleaseComObject(en); }
+            }
+            catch { return new List<AudioApp>(); }
+        }
 
         public EngineStatus GetStatus() { lock (statusLock) return status.Clone(); }
 
@@ -336,9 +367,15 @@ namespace ClairSon
             ApplyCommands();
 
             if (restartRequested) { restartRequested = false; CloseRender("redémarrage demandé"); CloseCapture(); nextCaptureTry = now; }
-            if (defaultChanged) { defaultChanged = false; CloseCapture(); nextCaptureTry = now; }
+            if (sourceChanged) { sourceChanged = false; CloseCapture(); captureProblem = ""; nextCaptureTry = now; }
+            if (defaultChanged) { defaultChanged = false; if (SourceKind == "pc") { CloseCapture(); nextCaptureTry = now; } }
             if (outputChanged) { outputChanged = false; CloseRender("changement de sortie"); nextRenderTry = now; }
-            if (devicesChanged) { devicesChanged = false; if (render == null) nextRenderTry = Math.Min(nextRenderTry, now + 0.3); }
+            if (devicesChanged)
+            {
+                devicesChanged = false;
+                if (render == null) nextRenderTry = Math.Min(nextRenderTry, now + 0.3);
+                if (capture == null) nextCaptureTry = Math.Min(nextCaptureTry, now + 0.3);
+            }
 
             if (capture == null && now >= nextCaptureTry) OpenCapture(now);
 
@@ -394,69 +431,142 @@ namespace ClairSon
         }
 
         // ---------- capture ----------
+        string SourceKind { get { lock (cmdLock) return srcKind; } }
+
         void OpenCapture(double now)
         {
+            string kind, app, appName, devId;
+            lock (cmdLock) { kind = srcKind; app = srcApp; appName = srcAppName; devId = srcDev; }
+            captureWaiting = false; capPid = 0;
+            if (kind == "app") { OpenAppCapture(now, app, appName); return; }
+            bool loop = kind != "entree";
             IMMDevice dev = null;
             try
             {
-                int hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eConsole, out dev);
-                if (hr < 0 || dev == null) { captureProblem = "Aucune sortie son par défaut dans Windows."; nextCaptureTry = now + 2; return; }
+                if (loop)
+                {
+                    int hr = enumerator.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eConsole, out dev);
+                    if (hr < 0 || dev == null) { captureProblem = "Aucune sortie son par défaut dans Windows."; nextCaptureTry = now + 2; return; }
+                }
+                else
+                {
+                    if (devId.Length == 0) { Wait("Choisissez l'entrée à traiter (Source)."); return; }
+                    if (enumerator.GetDevice(devId, out dev) < 0 || dev == null) { Wait("Entrée introuvable : branchez-la ou choisissez une autre source."); return; }
+                }
                 captureId = Devices.GetId(dev);
                 string capName = Devices.FriendlyName(dev);
                 Guid iid = Native.IID_IAudioClient;
                 object o;
-                Native.Check(dev.Activate(ref iid, Native.CLSCTX_ALL, IntPtr.Zero, out o), "activation de la capture");
+                int ha = dev.Activate(ref iid, Native.CLSCTX_ALL, IntPtr.Zero, out o);
+                if (!loop && ha < 0) { Wait("Entrée « " + capName + " » indisponible : nouvel essai dans 2 s."); return; }
+                Native.Check(ha, "activation de la capture");
                 capClient = (IAudioClient)o;
                 IntPtr mix;
-                Native.Check(capClient.GetMixFormat(out mix), "format de la sortie captée");
+                Native.Check(capClient.GetMixFormat(out mix), "format de la source");
                 capFmt = WaveFormat.FromPointer(mix);
                 try
                 {
                     Native.Check(capClient.Initialize(Native.AUDCLNT_SHAREMODE_SHARED,
-                        Native.AUDCLNT_STREAMFLAGS_LOOPBACK | Native.AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
+                        (loop ? Native.AUDCLNT_STREAMFLAGS_LOOPBACK : 0) | Native.AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
                         2000000, 0, mix, IntPtr.Zero), "ouverture de la capture");
                 }
                 finally { Native.CoTaskMemFree(mix); }
-                capClient.SetEventHandle(captureEvent.SafeWaitHandle.DangerousGetHandle());
-                Guid ic = Native.IID_IAudioCaptureClient;
-                object c;
-                Native.Check(capClient.GetService(ref ic, out c), "service de capture");
-                capture = (IAudioCaptureClient)c;
-                Native.Check(capClient.Start(), "démarrage de la capture");
-                captureProblem = "";
-                double fs = capFmt.SampleRate;
-                if (proc == null || proc.SampleRate != fs)
+                StartCapture(now, capName);
+                if (loop)
                 {
-                    if (proc == null)
+                    try { if (sysWatch != null) sysWatch.Attach(dev); } catch { }
+                    // mémorise la sortie « haut-parleurs » pour la remise automatique (F8)
+                    string oid; lock (cmdLock) oid = outputId;
+                    if (!string.Equals(captureId, oid, StringComparison.OrdinalIgnoreCase))
                     {
-                        proc = new Processor(fs);
-                        proc.SetParams(lastParams, GraphicEqDesign.For(fs).Solve(lastParams.Eq));
-                        proc.SetRaw(raw);
+                        bool changed;
+                        lock (cmdLock) { changed = speakersId != captureId; speakersId = captureId; }
+                        if (changed && SpeakersIdChanged != null) SpeakersIdChanged(captureId);
                     }
-                    else proc.Prepare(fs);
-                    currentFs = (float)fs;
-                    // le format change : la sortie doit être rouverte au bon rythme
-                    CloseRender("changement de format");
-                    nextRenderTry = now;
-                }
-                try { if (sysWatch != null) sysWatch.Attach(dev); } catch { }
-                lock (statusLock) { status.CaptureName = capName; status.CaptureFormat = capFmt.ToString(); }
-                // mémorise la sortie « haut-parleurs » pour la remise automatique (F8)
-                string oid; lock (cmdLock) oid = outputId;
-                if (!string.Equals(captureId, oid, StringComparison.OrdinalIgnoreCase))
-                {
-                    bool changed;
-                    lock (cmdLock) { changed = speakersId != captureId; speakersId = captureId; }
-                    if (changed && SpeakersIdChanged != null) SpeakersIdChanged(captureId);
                 }
             }
             catch (Exception ex)
             {
                 CloseCapture();
-                captureProblem = "Impossible de capter le son du PC : " + ex.Message;
+                captureProblem = (loop ? "Impossible de capter le son du PC : " : "Impossible de lire l'entrée : ") + ex.Message;
                 nextCaptureTry = now + 2;
             }
             finally { if (dev != null) Marshal.ReleaseComObject(dev); }
+        }
+
+        void Wait(string msg)
+        {
+            captureWaiting = true; captureProblem = msg; nextCaptureTry = Now + 2;
+        }
+
+        /// <summary>Capture d'une seule application (Teams, navigateur…) avec ses processus enfants. Sans droits admin.</summary>
+        void OpenAppCapture(double now, string app, string appName)
+        {
+            string label = appName.Length > 0 ? appName : app;
+            if (app.Length == 0) { Wait("Choisissez l'application à traiter (Source)."); return; }
+            int pid = AudioApps.FindRoot(app);
+            if (pid == 0) { Wait(label + " n'est pas ouvert : ClairSon le traitera dès son ouverture."); return; }
+            try
+            {
+                // flottant 48 kHz d'abord, sinon PCM 16 bits (Windows convertit lui-même)
+                for (int attempt = 0; attempt < 2 && capClient == null; attempt++)
+                {
+                    IAudioClient c = AppCapture.Activate(pid);
+                    IntPtr fmt = attempt == 0 ? WaveFormat.AllocFloat(2, 48000) : WaveFormat.AllocPcm16(2, 48000);
+                    try
+                    {
+                        int hr = c.Initialize(Native.AUDCLNT_SHAREMODE_SHARED,
+                            Native.AUDCLNT_STREAMFLAGS_LOOPBACK | Native.AUDCLNT_STREAMFLAGS_EVENTCALLBACK | Native.AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | Native.AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+                            2000000, 0, fmt, IntPtr.Zero);
+                        if (hr < 0)
+                        {
+                            Marshal.ReleaseComObject(c);
+                            if (attempt == 1) Native.Check(hr, "ouverture de la capture de " + label);
+                            continue;
+                        }
+                        capFmt = WaveFormat.FromPointer(fmt);
+                        capClient = c;
+                    }
+                    finally { Marshal.FreeHGlobal(fmt); }
+                }
+                captureId = "app:" + app;
+                capPid = pid;
+                StartCapture(now, label + " (application)");
+            }
+            catch (Exception ex)
+            {
+                CloseCapture();
+                captureProblem = "Capture de " + label + " impossible : " + ex.Message
+                    + (ex is EntryPointNotFoundException || ex is DllNotFoundException ? " (Windows 10 version 2004 ou plus récente nécessaire)" : "");
+                nextCaptureTry = now + 3;
+            }
+        }
+
+        void StartCapture(double now, string capName)
+        {
+            capClient.SetEventHandle(captureEvent.SafeWaitHandle.DangerousGetHandle());
+            Guid ic = Native.IID_IAudioCaptureClient;
+            object c;
+            Native.Check(capClient.GetService(ref ic, out c), "service de capture");
+            capture = (IAudioCaptureClient)c;
+            Native.Check(capClient.Start(), "démarrage de la capture");
+            captureProblem = ""; captureWaiting = false;
+            double fs = capFmt.SampleRate;
+            if (proc == null || proc.SampleRate != fs)
+            {
+                if (proc == null)
+                {
+                    proc = new Processor(fs);
+                    proc.SetParams(lastParams, GraphicEqDesign.For(fs).Solve(lastParams.Eq));
+                    proc.SetRaw(raw);
+                }
+                else proc.Prepare(fs);
+                currentFs = (float)fs;
+                // le format change : la sortie doit être rouverte au bon rythme
+                CloseRender("changement de format");
+                nextRenderTry = now;
+            }
+            lock (statusLock) { status.CaptureName = capName; status.CaptureFormat = capFmt.ToString(); }
         }
 
         void CloseCapture()
@@ -787,6 +897,12 @@ namespace ClairSon
         void SlowTick()
         {
             if (sysWatch != null) { try { sysWatch.Poll(); } catch { } }
+            if (capture != null && capPid != 0)
+            {
+                bool alive;
+                try { using (Process p = Process.GetProcessById(capPid)) alive = !p.HasExited; } catch { alive = false; }
+                if (!alive) { CloseCapture(); capPid = 0; nextCaptureTry = Now; cuts.Write("source fermée", "l'application traitée a été fermée"); }
+            }
             string oid; lock (cmdLock) oid = outputId;
             bool known = false, muted = false; float vol = 1;
             bool handsFree = false;
@@ -825,7 +941,7 @@ namespace ClairSon
         {
             AppState st; string msg;
             string oid, oname; lock (cmdLock) { oid = outputId; oname = outputName; }
-            if (capture == null && captureProblem.Length > 0) { st = AppState.Error; msg = captureProblem; }
+            if (capture == null && captureProblem.Length > 0) { st = captureWaiting ? AppState.Waiting : AppState.Error; msg = captureProblem; }
             else if (capture == null) { st = AppState.Waiting; msg = "Ouverture de la capture…"; }
             else if (ctl.Mode == AppState.Larsen) { st = AppState.Larsen; msg = AppStateText.Meaning(AppState.Larsen); }
             else if (ctl.Mode == AppState.Pause) { st = AppState.Pause; msg = AppStateText.Meaning(AppState.Pause); }

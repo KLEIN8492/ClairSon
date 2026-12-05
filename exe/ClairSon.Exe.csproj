@@ -28,6 +28,7 @@
   <ItemGroup>
     <Compile Include="../src/*.cs" />
     <Compile Include="*.cs" />
+    <EmbeddedResource Include="../docs/MODE-EMPLOI.txt" LogicalName="ClairSon.MODE-EMPLOI.txt" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Windows.Forms" />

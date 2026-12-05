@@ -24,8 +24,9 @@ Cahier des charges : version du 2026-12-05. Mode d'emploi utilisateur : `docs/MO
 | `src/Settings.cs` | réglages et préréglages en texte, écriture atomique + `.bak` | oui |
 | `src/Updater.cs` | mise à jour : vérifier avant de fermer, sauvegarde, retour arrière | oui |
 | `src/SelfTest.cs` | tous les tests (aussi lancés à l'installation et avant une mise à jour) | — |
-| `src/Wasapi.cs`, `src/Engine.cs` | WASAPI : capture en boucle de la sortie par défaut, envoi événementiel, larsen, sons système | compilé |
-| `src/UiControls.cs`, `src/MainForm.cs`, `src/SettingsForm.cs` | interface WinForms, icône, accessibilité | compilé |
+| `src/Wasapi.cs`, `src/Engine.cs` | WASAPI : source = tout le PC (boucle de la sortie par défaut), une application (process loopback) ou une entrée (VB-CABLE) ; envoi événementiel, larsen, sons système | compilé |
+| `src/VirtualCable.cs` | VB-CABLE : détection, téléchargement officiel, vérification de signature, installateur lancé avec l'accord administrateur | compilé |
+| `src/UiControls.cs`, `src/UiKit.cs`, `src/MainForm.cs`, `src/RoutingForm.cs`, `src/SettingsForm.cs` | interface WinForms (maquette `design/maquette.html`), routing, icône, accessibilité | compilé |
 | `src/WinSystem.cs`, `src/WinUpdate.cs`, `src/Program.cs` | raccourcis, proxy, instance unique | compilé |
 | `scripts/*.ps1` | lanceur sans console, chargeur/compilateur, installation, mise à jour, désinstallation | — |
 
@@ -36,8 +37,10 @@ Cahier des charges : version du 2026-12-05. Mode d'emploi utilisateur : `docs/MO
 - **Égaliseur précis (F13)** : cloches RBJ de 0,8 octave ; gains calculés par matrice d'interaction + itérations de Newton
   (écart aux centres < 0,002 dB), adoucissement local seulement des bandes qui dépasseraient « curseur max + 1 dB ».
   Au-delà de fs/4 (≈ 11–12 kHz), une coupe isolée peut déborder un peu sur la bande voisine ; la courbe affichée reste la réponse réelle.
-- **Capture par application (étape suivante)** : la capture est isolée dans `AudioEngine.OpenCapture/ReadCapture` ;
-  la remplacer par `ActivateAudioInterfaceAsync` + `AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS` (build 20348+) ne touche pas au reste.
+- **Capture par application** : `ActivateAudioInterfaceAsync("VAD\\Process_Loopback")` + `AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS`
+  (arbre de processus inclus) ; l'application est retrouvée par son exe racine (ms-teams, msedgewebview2 → ms-teams).
+- **Câble virtuel** : un vrai périphérique de sortie exige un pilote noyau signé Microsoft ; ClairSon s'appuie donc sur
+  VB-CABLE, téléchargé depuis vb-audio.com (non redistribué), signature vérifiée, installé avec l'accord UAC de l'utilisateur.
 
 ## Deux façons de livrer le même code
 

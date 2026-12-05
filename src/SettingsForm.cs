@@ -144,6 +144,7 @@ namespace ClairSon
             b.AppendLine("État                 : " + AppStateText.Label(s.State) + " — " + s.Message);
             b.AppendLine("Sortie (prothèses)   : " + (s.OutputName.Length > 0 ? s.OutputName : "aucune"));
             b.AppendLine("Format de sortie     : " + (s.RenderFormat.Length > 0 ? s.RenderFormat : "(envoi arrêté)"));
+            b.AppendLine("Source               : " + RoutingForm.Describe(settings) + " (" + settings.SourceKind + ")");
             b.AppendLine("Son capté            : " + s.CaptureName);
             b.AppendLine("Format capté         : " + s.CaptureFormat);
             b.AppendLine("Latence ajoutée      : " + s.LatencyMs.ToString("0", Theme.Fr) + " ms (file + limiteur)");

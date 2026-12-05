@@ -1,6 +1,9 @@
 // ClairSon — interfaces COM de Windows Core Audio (WASAPI). Uniquement ce que Windows fournit (§2.4).
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace ClairSon.Interop
 {
@@ -308,6 +311,21 @@ namespace ClairSon.Interop
             return p;
         }
 
+        /// <summary>Alloue un WAVEFORMATEX PCM 16 bits (à libérer avec Marshal.FreeHGlobal).</summary>
+        public static IntPtr AllocPcm16(int channels, int rate)
+        {
+            IntPtr p = Marshal.AllocHGlobal(18);
+            int block = channels * 2;
+            Marshal.WriteInt16(p, 0, 1);
+            Marshal.WriteInt16(p, 2, (short)channels);
+            Marshal.WriteInt32(p, 4, rate);
+            Marshal.WriteInt32(p, 8, rate * block);
+            Marshal.WriteInt16(p, 12, (short)block);
+            Marshal.WriteInt16(p, 14, 16);
+            Marshal.WriteInt16(p, 16, 0);
+            return p;
+        }
+
         public override string ToString()
         {
             return SampleRate + " Hz, " + Channels + " canaux, " + BitsPerSample + " bits" + (IsFloat ? " flottants" : "");
@@ -375,11 +393,16 @@ namespace ClairSon.Interop
             finally { Marshal.ReleaseComObject(ps); }
         }
 
-        public static System.Collections.Generic.List<DeviceInfo> ListRender(IMMDeviceEnumerator en)
+        public static System.Collections.Generic.List<DeviceInfo> ListRender(IMMDeviceEnumerator en) { return List(en, EDataFlow.eRender); }
+
+        /// <summary>Entrées audio (micros, câble virtuel « CABLE Output »…).</summary>
+        public static System.Collections.Generic.List<DeviceInfo> ListCapture(IMMDeviceEnumerator en) { return List(en, EDataFlow.eCapture); }
+
+        static System.Collections.Generic.List<DeviceInfo> List(IMMDeviceEnumerator en, EDataFlow flow)
         {
             System.Collections.Generic.List<DeviceInfo> l = new System.Collections.Generic.List<DeviceInfo>();
             IMMDeviceCollection col;
-            if (en.EnumAudioEndpoints(EDataFlow.eRender, Native.DEVICE_STATE_ACTIVE, out col) < 0) return l;
+            if (en.EnumAudioEndpoints(flow, Native.DEVICE_STATE_ACTIVE, out col) < 0) return l;
             try
             {
                 int n; col.GetCount(out n);
@@ -439,6 +462,214 @@ namespace ClairSon.Interop
                 return true;
             }
             finally { Marshal.ReleaseComObject(o); }
+        }
+    }
+
+    // ================= capture d'une seule application (Windows 10 2004+ / Windows 11, sans droits admin) =================
+
+    [ComImport, Guid("72A22D78-CDE4-431D-B8CC-843A71199B6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IActivateAudioInterfaceAsyncOperation
+    {
+        [PreserveSig] int GetActivateResult(out int activateResult, [MarshalAs(UnmanagedType.IUnknown)] out object activatedInterface);
+    }
+
+    [ComImport, Guid("41D949AB-9862-444A-80F6-C261334DA5EB"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IActivateAudioInterfaceCompletionHandler
+    {
+        [PreserveSig] int ActivateCompleted(IActivateAudioInterfaceAsyncOperation operation);
+    }
+
+    /// <summary>Marque l'objet comme utilisable depuis n'importe quel thread (exigé par ActivateAudioInterfaceAsync).</summary>
+    [ComImport, Guid("94ea2b94-e9cc-49e0-c0ff-ee64ca8f5b90"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IAgileObject { }
+
+    sealed class ActivationHandler : IActivateAudioInterfaceCompletionHandler, IAgileObject
+    {
+        public readonly ManualResetEvent Done = new ManualResetEvent(false);
+        public int Hr = -1;
+        public object Result;
+        public int ActivateCompleted(IActivateAudioInterfaceAsyncOperation op)
+        {
+            try
+            {
+                int hr; object o;
+                int r = op.GetActivateResult(out hr, out o);
+                Hr = r < 0 ? r : hr;
+                Result = o;
+            }
+            catch (Exception ex) { Hr = Marshal.GetHRForException(ex); }
+            finally { Done.Set(); }
+            return 0;
+        }
+    }
+
+    public static class AppCapture
+    {
+        const string VirtualDevice = "VAD\\Process_Loopback";
+
+        [DllImport("Mmdevapi.dll", ExactSpelling = true)]
+        static extern int ActivateAudioInterfaceAsync([MarshalAs(UnmanagedType.LPWStr)] string path, ref Guid riid, IntPtr activationParams,
+            IActivateAudioInterfaceCompletionHandler handler, out IActivateAudioInterfaceAsyncOperation operation);
+
+        /// <summary>IAudioClient qui capte le son d'un processus ET de ses processus enfants (Teams, navigateur…).</summary>
+        public static IAudioClient Activate(int pid)
+        {
+            // AUDIOCLIENT_ACTIVATION_PARAMS { type = PROCESS_LOOPBACK (1), pid, mode = INCLUDE_TARGET_PROCESS_TREE (0) }
+            IntPtr prm = Marshal.AllocHGlobal(12);
+            IntPtr pv = Marshal.AllocHGlobal(24);
+            try
+            {
+                Marshal.WriteInt32(prm, 0, 1); Marshal.WriteInt32(prm, 4, pid); Marshal.WriteInt32(prm, 8, 0);
+                // PROPVARIANT de type VT_BLOB (65) : { taille ; pointeur }
+                for (int i = 0; i < 24; i++) Marshal.WriteByte(pv, i, 0);
+                Marshal.WriteInt16(pv, 0, 65);
+                Marshal.WriteInt32(pv, 8, 12);
+                Marshal.WriteIntPtr(pv, IntPtr.Size == 8 ? 16 : 12, prm);
+                Guid iid = Native.IID_IAudioClient;
+                ActivationHandler h = new ActivationHandler();
+                IActivateAudioInterfaceAsyncOperation op;
+                Native.Check(ActivateAudioInterfaceAsync(VirtualDevice, ref iid, pv, h, out op), "capture de l'application");
+                if (!h.Done.WaitOne(5000)) throw new AudioException(unchecked((int)0x800705B4), "capture de l'application : pas de réponse de Windows");
+                if (op != null) Marshal.ReleaseComObject(op);
+                Native.Check(h.Hr, "capture de l'application");
+                IAudioClient c = h.Result as IAudioClient;
+                if (c == null) throw new AudioException(-1, "capture de l'application : interface absente");
+                return c;
+            }
+            finally { Marshal.FreeHGlobal(pv); Marshal.FreeHGlobal(prm); }
+        }
+    }
+
+    /// <summary>Une application qui joue (ou a joué) du son, regroupée sous son processus principal.</summary>
+    public sealed class AudioApp
+    {
+        public string Exe, Name;
+        public int Pid;
+        public override string ToString() { return Name; }
+    }
+
+    public static class AudioApps
+    {
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        struct PROCESSENTRY32
+        {
+            public int dwSize, cntUsage, th32ProcessID; public IntPtr th32DefaultHeapID; public int th32ModuleID, cntThreads, th32ParentProcessID, pcPriClassBase, dwFlags;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile;
+        }
+        [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(int flags, int pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr snap, ref PROCESSENTRY32 e);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr snap, ref PROCESSENTRY32 e);
+        [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+
+        // processus « système » auxquels on ne remonte pas : l'application est l'enfant juste en dessous
+        static readonly string[] Shells = { "explorer", "svchost", "services", "wininit", "winlogon", "sihost", "runtimebroker", "applicationframehost",
+                                            "system", "smss", "csrss", "userinit", "cmd", "powershell", "conhost", "dllhost", "taskhostw", "startmenuexperiencehost" };
+
+        static bool IsShell(string exe) { foreach (string s in Shells) if (string.Equals(exe, s, StringComparison.OrdinalIgnoreCase)) return true; return false; }
+
+        static Dictionary<int, KeyValuePair<int, string>> Snapshot()
+        {
+            Dictionary<int, KeyValuePair<int, string>> d = new Dictionary<int, KeyValuePair<int, string>>();
+            IntPtr snap = CreateToolhelp32Snapshot(2, 0);
+            if (snap == IntPtr.Zero || snap == new IntPtr(-1)) return d;
+            try
+            {
+                PROCESSENTRY32 e = new PROCESSENTRY32(); e.dwSize = Marshal.SizeOf(typeof(PROCESSENTRY32));
+                if (Process32FirstW(snap, ref e))
+                    do { d[e.th32ProcessID] = new KeyValuePair<int, string>(e.th32ParentProcessID, System.IO.Path.GetFileNameWithoutExtension(e.szExeFile ?? "")); }
+                    while (Process32NextW(snap, ref e));
+            }
+            finally { CloseHandle(snap); }
+            return d;
+        }
+
+        /// <summary>Remonte à l'ancêtre le plus haut qui n'est pas un processus système (ex. msedgewebview2 → ms-teams).</summary>
+        static int Root(Dictionary<int, KeyValuePair<int, string>> procs, int pid)
+        {
+            int cur = pid;
+            for (int guard = 0; guard < 16; guard++)
+            {
+                KeyValuePair<int, string> me, parent;
+                if (!procs.TryGetValue(cur, out me)) break;
+                if (!procs.TryGetValue(me.Key, out parent) || IsShell(parent.Value) || me.Key == cur || me.Key == 0) break;
+                cur = me.Key;
+            }
+            return cur;
+        }
+
+        static string Describe(int pid, string exe)
+        {
+            try
+            {
+                using (Process p = Process.GetProcessById(pid))
+                {
+                    string d = p.MainModule.FileVersionInfo.FileDescription;
+                    if (!string.IsNullOrEmpty(d)) return d.Trim();
+                }
+            }
+            catch { }
+            return exe;
+        }
+
+        /// <summary>Applications ayant une session audio sur la sortie par défaut.</summary>
+        public static List<AudioApp> List(IMMDeviceEnumerator en)
+        {
+            List<AudioApp> l = new List<AudioApp>();
+            Dictionary<int, KeyValuePair<int, string>> procs = Snapshot();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            IMMDevice dev;
+            if (en.GetDefaultAudioEndpoint(EDataFlow.eRender, ERole.eConsole, out dev) < 0 || dev == null) return l;
+            object o = null; IAudioSessionEnumerator se = null;
+            try
+            {
+                Guid iid = Native.IID_IAudioSessionManager2;
+                if (dev.Activate(ref iid, Native.CLSCTX_ALL, IntPtr.Zero, out o) < 0 || o == null) return l;
+                if (((IAudioSessionManager2)o).GetSessionEnumerator(out se) < 0 || se == null) return l;
+                int n; se.GetCount(out n);
+                for (int i = 0; i < n; i++)
+                {
+                    IAudioSessionControl c;
+                    if (se.GetSession(i, out c) < 0 || c == null) continue;
+                    try
+                    {
+                        IAudioSessionControl2 c2 = c as IAudioSessionControl2;
+                        int pid;
+                        if (c2 == null || c2.IsSystemSoundsSession() == 0 || c2.GetProcessId(out pid) < 0 || pid == 0) continue;
+                        if (pid == Process.GetCurrentProcess().Id) continue;
+                        int root = Root(procs, pid);
+                        KeyValuePair<int, string> rp;
+                        if (!procs.TryGetValue(root, out rp) || !seen.Add(rp.Value)) continue;
+                        AudioApp a = new AudioApp(); a.Pid = root; a.Exe = rp.Value; a.Name = Describe(root, rp.Value);
+                        l.Add(a);
+                    }
+                    catch { }
+                    finally { Marshal.ReleaseComObject(c); }
+                }
+            }
+            finally
+            {
+                if (se != null) Marshal.ReleaseComObject(se);
+                if (o != null) Marshal.ReleaseComObject(o);
+                Marshal.ReleaseComObject(dev);
+            }
+            l.Sort(delegate(AudioApp a, AudioApp b) { return string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase); });
+            return l;
+        }
+
+        /// <summary>Retrouve le processus principal d'une application par son nom d'exe (le plus ancien) ; 0 si fermée.</summary>
+        public static int FindRoot(string exe)
+        {
+            Dictionary<int, KeyValuePair<int, string>> procs = Snapshot();
+            int best = 0;
+            foreach (KeyValuePair<int, KeyValuePair<int, string>> kv in procs)
+            {
+                if (!string.Equals(kv.Value.Value, exe, StringComparison.OrdinalIgnoreCase)) continue;
+                KeyValuePair<int, string> parent;
+                bool parentSame = procs.TryGetValue(kv.Value.Key, out parent) && string.Equals(parent.Value, exe, StringComparison.OrdinalIgnoreCase);
+                if (!parentSame) { best = kv.Key; break; }
+                if (best == 0) best = kv.Key;
+            }
+            return best;
         }
     }
 }

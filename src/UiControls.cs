@@ -7,27 +7,53 @@ using System.Windows.Forms;
 
 namespace ClairSon
 {
+    /// <summary>
+    /// Thème : quasi monochrome, la couleur porte un sens et un seul.
+    /// bleu = vos réglages et la sélection ; vert = le son passe ; orange = attention ; rouge = erreur, limiteur.
+    /// </summary>
     public static class Theme
     {
-        public static readonly Color Back = Color.FromArgb(18, 20, 24);
-        public static readonly Color Panel = Color.FromArgb(28, 31, 37);
-        public static readonly Color Panel2 = Color.FromArgb(38, 42, 50);
-        public static readonly Color Grid = Color.FromArgb(58, 63, 74);
-        public static readonly Color GridStrong = Color.FromArgb(92, 99, 114);
-        public static readonly Color Text = Color.FromArgb(240, 242, 245);
-        public static readonly Color TextDim = Color.FromArgb(180, 186, 196);
-        public static readonly Color Accent = Color.FromArgb(255, 196, 0);      // jaune : bien visible sur fond sombre
-        public static readonly Color Accent2 = Color.FromArgb(90, 200, 250);
-        public static readonly Color Warn = Color.FromArgb(240, 140, 0);
-        public static readonly Color Bad = Color.FromArgb(240, 70, 70);
-        public static readonly Color Good = Color.FromArgb(46, 184, 92);
-        public static readonly Color Disabled = Color.FromArgb(110, 115, 125);
+        public static readonly Color Back = Color.FromArgb(17, 18, 20);
+        public static readonly Color Panel = Color.FromArgb(23, 24, 27);       // surface 1 : colonnes, cartes
+        public static readonly Color Panel2 = Color.FromArgb(30, 32, 35);      // surface 2 : boutons, champs
+        public static readonly Color Panel3 = Color.FromArgb(38, 40, 44);      // survol, rails
+        public static readonly Color Panel4 = Color.FromArgb(48, 50, 55);      // interrupteur éteint
+        public static readonly Color Grid = Color.FromArgb(31, 32, 35);        // trait fin (6 %)
+        public static readonly Color GridStrong = Color.FromArgb(44, 45, 49);  // trait marqué (11 %)
+        public static readonly Color Text = Color.FromArgb(236, 237, 238);
+        public static readonly Color TextDim = Color.FromArgb(154, 158, 166);
+        public static readonly Color Faint = Color.FromArgb(104, 108, 116);
+        public static readonly Color Accent = Color.FromArgb(91, 157, 255);    // bleu : données, sélection
+        public static readonly Color Accent2 = Accent;
+        public static readonly Color Warn = Color.FromArgb(240, 162, 59);
+        public static readonly Color Bad = Color.FromArgb(240, 82, 82);
+        public static readonly Color Good = Color.FromArgb(62, 194, 122);
+        public static readonly Color Disabled = Color.FromArgb(74, 77, 83);
         public static readonly CultureInfo Fr = CultureInfo.GetCultureInfo("fr-FR");
+        /// <summary>Échelle d'affichage (DPI / 96), fixée par la fenêtre principale.</summary>
+        public static float S = 1f;
 
-        static Font ui, uiBold, big;
-        public static Font Ui { get { if (ui == null) ui = new Font("Segoe UI", 11f, FontStyle.Regular, GraphicsUnit.Point); return ui; } }
-        public static Font UiBold { get { if (uiBold == null) uiBold = new Font("Segoe UI", 11f, FontStyle.Bold, GraphicsUnit.Point); return uiBold; } }
+        static string family;
+        static string Family
+        {
+            get
+            {
+                if (family == null)
+                {
+                    family = "Segoe UI";
+                    try { using (Font t = new Font("Segoe UI Variable Text", 10f)) if (t.Name == "Segoe UI Variable Text") family = t.Name; } catch { }
+                }
+                return family;
+            }
+        }
+        static Font ui, uiBold, big, small, caption, title, huge;
+        public static Font Ui { get { if (ui == null) ui = new Font(Family, 10.5f, FontStyle.Regular, GraphicsUnit.Point); return ui; } }
+        public static Font UiBold { get { if (uiBold == null) uiBold = new Font("Segoe UI Semibold", 10.5f, FontStyle.Regular, GraphicsUnit.Point); return uiBold; } }
+        public static Font Small { get { if (small == null) small = new Font(Family, 9f, FontStyle.Regular, GraphicsUnit.Point); return small; } }
+        public static Font Caption { get { if (caption == null) caption = new Font("Segoe UI Semibold", 8f, FontStyle.Regular, GraphicsUnit.Point); return caption; } }
+        public static Font Title { get { if (title == null) title = new Font("Segoe UI Semibold", 12f, FontStyle.Regular, GraphicsUnit.Point); return title; } }
         public static Font Big { get { if (big == null) big = new Font("Segoe UI Semibold", 14f, FontStyle.Regular, GraphicsUnit.Point); return big; } }
+        public static Font Huge { get { if (huge == null) huge = new Font("Segoe UI Semibold", 20f, FontStyle.Regular, GraphicsUnit.Point); return huge; } }
 
         public static string Db1(double v)
         {
@@ -36,12 +62,42 @@ namespace ClairSon
             return s.Replace("-", "−");
         }
 
+        /// <summary>Teinte douce : la couleur à « alpha » % sur le fond (pastilles, bandeaux).</summary>
+        public static Color Tint(Color c, Color over, double alpha)
+        {
+            return Color.FromArgb((int)(over.R + (c.R - over.R) * alpha), (int)(over.G + (c.G - over.G) * alpha), (int)(over.B + (c.B - over.B) * alpha));
+        }
+
+        public static GraphicsPath Round(RectangleF r, float radius)
+        {
+            GraphicsPath gp = new GraphicsPath();
+            float d = Math.Min(radius * 2, Math.Min(r.Width, r.Height));
+            if (d <= 0.5f) { gp.AddRectangle(r); return gp; }
+            gp.AddArc(r.X, r.Y, d, d, 180, 90);
+            gp.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            gp.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            gp.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            gp.CloseFigure();
+            return gp;
+        }
+
+        public static void Fill(Graphics g, RectangleF r, float radius, Color c)
+        {
+            using (GraphicsPath gp = Round(r, radius)) using (SolidBrush b = new SolidBrush(c)) g.FillPath(b, gp);
+        }
+
+        public static void Stroke(Graphics g, RectangleF r, float radius, Color c, float width)
+        {
+            using (GraphicsPath gp = Round(r, radius)) using (Pen p = new Pen(c, width)) g.DrawPath(p, gp);
+        }
+
+        /// <summary>Bouton système (boîtes de dialogue) aux couleurs du thème.</summary>
         public static void Style(Button b)
         {
             b.FlatStyle = FlatStyle.Flat;
             b.FlatAppearance.BorderColor = GridStrong;
-            b.FlatAppearance.MouseOverBackColor = Color.FromArgb(55, 60, 70);
-            b.FlatAppearance.MouseDownBackColor = Color.FromArgb(70, 76, 88);
+            b.FlatAppearance.MouseOverBackColor = Panel3;
+            b.FlatAppearance.MouseDownBackColor = Panel4;
             b.BackColor = Panel2; b.ForeColor = Text; b.Font = Ui;
             b.UseVisualStyleBackColor = false;
             b.Cursor = Cursors.Hand;
@@ -49,9 +105,9 @@ namespace ClairSon
 
         public static void Toggle(Button b, bool on, Color onColor)
         {
-            b.BackColor = on ? onColor : Panel2;
-            b.ForeColor = on ? Color.Black : Text;
-            b.FlatAppearance.BorderColor = on ? onColor : GridStrong;
+            b.BackColor = on ? Text : Panel2;
+            b.ForeColor = on ? Back : Text;
+            b.FlatAppearance.BorderColor = on ? Text : GridStrong;
         }
     }
 
@@ -111,12 +167,16 @@ namespace ClairSon
         }
     }
 
+    public enum SliderLook { Band, Big, Small }
+
     /// <summary>Curseur : glisser, molette ±pas, double-clic = valeur par défaut, flèches au clavier, valeur au survol.</summary>
     public sealed class ValueSlider : Control
     {
         public double Min = -15, Max = 15, Step = 0.5, Default;
         double value;
         public bool Vertical = true, Bipolar = true;
+        /// <summary>Band = curseur d'EQ ; Big = volume ; Small = réglage horizontal fin.</summary>
+        public SliderLook Look = SliderLook.Band;
         public string Unit = " dB";
         public Color Accent = Theme.Accent;
         public Func<double, string> Formatter;
@@ -162,11 +222,23 @@ namespace ClairSon
 
         public string ValueText { get { return Display(value); } }
 
+        SizeF Cap
+        {
+            get
+            {
+                float k = Theme.S;
+                if (Look == SliderLook.Big) return Vertical ? new SizeF(34 * k, 14 * k) : new SizeF(18 * k, 30 * k);
+                if (Look == SliderLook.Small) return Vertical ? new SizeF(16 * k, 10 * k) : new SizeF(10 * k, 18 * k);
+                return Vertical ? new SizeF(Math.Min(22 * k, Width - 2), 10 * k) : new SizeF(10 * k, Math.Min(22 * k, Height - 2));
+            }
+        }
+
         Rectangle Track
         {
             get
             {
-                int pad = Vertical ? Math.Max(8, Width / 4) : Math.Max(8, Height / 4);
+                SizeF cap = Cap;
+                int pad = (int)Math.Ceiling((Vertical ? cap.Height : cap.Width) / 2) + 3;
                 return Vertical ? new Rectangle(0, pad, Width, Math.Max(1, Height - 2 * pad)) : new Rectangle(pad, 0, Math.Max(1, Width - 2 * pad), Height);
             }
         }
@@ -192,36 +264,35 @@ namespace ClairSon
             g.Clear(BackColor);
             Rectangle t = Track;
             bool en = Enabled;
-            Color acc = en ? Accent : Theme.Disabled;
-            float thick = Math.Max(4f, (Vertical ? Width : Height) * 0.14f);
+            float k = Theme.S;
+            float thick = (Look == SliderLook.Big ? 6 : 4) * k;
             float c = Vertical ? Width / 2f : Height / 2f;
-            using (Pen rail = new Pen(Theme.Grid, thick))
-            {
-                rail.StartCap = rail.EndCap = LineCap.Round;
-                if (Vertical) g.DrawLine(rail, c, t.Top, c, t.Bottom); else g.DrawLine(rail, t.Left, c, t.Right, c);
-            }
-            float from = Pos(Bipolar ? Math.Max(Min, Math.Min(Max, 0)) : Min), to = Pos(value);
-            using (Pen fill = new Pen(acc, thick))
-            {
-                fill.StartCap = fill.EndCap = LineCap.Round;
-                if (Vertical) g.DrawLine(fill, c, from, c, to); else g.DrawLine(fill, from, c, to, c);
-            }
+            RectangleF rail = Vertical ? new RectangleF(c - thick / 2, t.Top, thick, t.Height) : new RectangleF(t.Left, c - thick / 2, t.Width, thick);
+            Theme.Fill(g, rail, thick / 2, Theme.Panel3);
             if (Bipolar && Min < 0 && Max > 0)
             {
-                float z = Pos(0);
-                using (Pen zp = new Pen(Theme.GridStrong, 1.5f))
-                {
-                    float w = (Vertical ? Width : Height) * 0.32f;
-                    if (Vertical) g.DrawLine(zp, c - w, z, c + w, z); else g.DrawLine(zp, z, c - w, z, c + w);
-                }
+                float z = Pos(0), w = 7 * k;
+                using (Pen zp = new Pen(Theme.GridStrong, 1f))
+                    if (Vertical) g.DrawLine(zp, c - thick / 2 - w, z, c + thick / 2 + w, z); else g.DrawLine(zp, z, c - thick / 2 - w, z, c + thick / 2 + w);
             }
-            float knob = Math.Max(10f, thick * 2.6f);
-            RectangleF kr = Vertical ? new RectangleF(c - knob / 2, to - knob / 2, knob, knob) : new RectangleF(to - knob / 2, c - knob / 2, knob, knob);
-            using (SolidBrush kb = new SolidBrush(en ? Theme.Text : Theme.Disabled)) g.FillEllipse(kb, kr);
-            using (Pen kp = new Pen(acc, 2.5f)) g.DrawEllipse(kp, kr);
-            if (Focused)
+            float from = Pos(Bipolar ? Math.Max(Min, Math.Min(Max, 0)) : Min), to = Pos(value);
+            Color acc = !en ? Theme.Disabled : Accent;
+            if (Math.Abs(to - from) > 0.5f)
             {
-                using (Pen fp = new Pen(Theme.Accent2, 2f) { DashStyle = DashStyle.Dot }) g.DrawRectangle(fp, 1, 1, Width - 3, Height - 3);
+                RectangleF fr = Vertical ? new RectangleF(c - thick / 2, Math.Min(from, to), thick, Math.Abs(to - from))
+                                         : new RectangleF(Math.Min(from, to), c - thick / 2, Math.Abs(to - from), thick);
+                Theme.Fill(g, fr, thick / 2, acc);
+            }
+            SizeF cap = Cap;
+            float grow = (hover || dragging) && en ? 1.1f : 1f;
+            RectangleF kr = Vertical ? new RectangleF(c - cap.Width * grow / 2, to - cap.Height / 2, cap.Width * grow, cap.Height)
+                                     : new RectangleF(to - cap.Width / 2, c - cap.Height * grow / 2, cap.Width, cap.Height * grow);
+            Theme.Fill(g, new RectangleF(kr.X, kr.Y + 1 * k, kr.Width, kr.Height), 3 * k, Color.FromArgb(10, 10, 12));
+            Theme.Fill(g, kr, 3 * k, en ? Theme.Text : Theme.Disabled);
+            if (Focused && ShowFocusCues)
+            {
+                RectangleF fo = RectangleF.Inflate(kr, 3 * k, 3 * k);
+                Theme.Stroke(g, fo, 5 * k, Theme.Accent, 2 * k);
             }
         }
 
@@ -241,7 +312,7 @@ namespace ClairSon
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
-            dragging = false; Capture = false;
+            dragging = false; Capture = false; Invalidate();
         }
 
         protected override void OnMouseDoubleClick(MouseEventArgs e)
@@ -262,11 +333,11 @@ namespace ClairSon
         protected override void OnMouseEnter(EventArgs e)
         {
             base.OnMouseEnter(e);
-            hover = true;
+            hover = true; Invalidate();
             tip.SetToolTip(this, AccessibleName + " : " + Display(value));
         }
 
-        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); hover = false; Invalidate(); }
         protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
         protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
 
@@ -330,8 +401,7 @@ namespace ClairSon
             for (int i = 0; i < SpecDb.Length; i++) SpecDb[i] = -120;
         }
 
-        RectangleF Plot { get { float l = 48 * Scale(), r = 52 * Scale(), t = 8 * Scale(), b = 26 * Scale(); return new RectangleF(l, t, Width - l - r, Height - t - b); } }
-        float Scale() { return Font.Height / 20f; }
+        RectangleF Plot { get { float k = Theme.S, l = 44 * k, r = 40 * k, t = 10 * k, b = 22 * k; return new RectangleF(l, t, Width - l - r, Height - t - b); } }
 
         float X(double f, RectangleF p) { return (float)(p.Left + Math.Log(f / 20.0) / Math.Log(1000.0) * p.Width); }
         float Y(double db, RectangleF p) { return (float)(p.Top + (DbRange - db) / (2 * DbRange) * p.Height); }
@@ -344,8 +414,12 @@ namespace ClairSon
             RectangleF p = Plot;
             if (p.Width < 20 || p.Height < 20) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Font f = Theme.Ui;
-            using (SolidBrush dim = new SolidBrush(Theme.TextDim))
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            Font f = Theme.Small;
+            // zone utile des prothèses : fond vert très léger
+            using (SolidBrush z = new SolidBrush(Theme.Tint(Theme.Good, BackColor, 0.06)))
+                g.FillRectangle(z, X(250, p), p.Top, X(4000, p) - X(250, p), p.Height);
+            using (SolidBrush dim = new SolidBrush(Theme.Faint))
             using (Pen grid = new Pen(Theme.Grid, 1f))
             using (Pen strong = new Pen(Theme.GridStrong, 1.2f))
             {
@@ -362,8 +436,7 @@ namespace ClairSon
                         }
                         sp.AddLine(p.Right, p.Bottom, p.Right, p.Bottom);
                         sp.CloseFigure();
-                        using (LinearGradientBrush lb = new LinearGradientBrush(p, Color.FromArgb(110, 60, 140, 200), Color.FromArgb(30, 60, 140, 200), 90f))
-                            g.FillPath(lb, sp);
+                        using (SolidBrush sb = new SolidBrush(Color.FromArgb(16, 255, 255, 255))) g.FillPath(sb, sp);
                     }
                 }
                 double[] fl = { 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
@@ -393,11 +466,14 @@ namespace ClairSon
                 SizeF dbfs = g.MeasureString("dBFS", f);
                 g.DrawString("dBFS", f, dim, Width - dbfs.Width - 2, p.Bottom - dbfs.Height);
                 // zone utile des prothèses
-                using (Pen useful = new Pen(Color.FromArgb(90, Theme.Good), 2f))
+                using (Pen useful = new Pen(Theme.Tint(Theme.Good, BackColor, 0.6), 2f * Theme.S))
                 {
                     float x0 = X(250, p), x1 = X(4000, p);
-                    g.DrawLine(useful, x0, p.Bottom - 2, x1, p.Bottom - 2);
+                    g.DrawLine(useful, x0, p.Bottom - 1, x1, p.Bottom - 1);
                 }
+                string leg = "bleu : réponse réelle de l'EQ · gris : spectre de sortie";
+                SizeF ls = g.MeasureString(leg, f);
+                g.DrawString(leg, f, dim, p.Right - ls.Width, p.Top);
             }
             // réponse réelle
             GraphicEqDesign d0 = GraphicEqDesign.For(SampleRate);
@@ -410,21 +486,22 @@ namespace ClairSon
                 pts[i] = new PointF(X(fr, p), Y(Math.Max(-DbRange, Math.Min(DbRange, r)), p));
             }
             Color cc = Dimmed ? Theme.Disabled : Theme.Accent;
-            using (Pen cp = new Pen(cc, 3f)) { cp.LineJoin = LineJoin.Round; g.DrawLines(cp, pts); }
+            using (Pen cp = new Pen(cc, 2.5f * Theme.S)) { cp.LineJoin = LineJoin.Round; g.DrawLines(cp, pts); }
             using (SolidBrush mb = new SolidBrush(Dimmed ? Theme.Disabled : Theme.Text))
             {
                 for (int k = 0; k < 31; k++)
                 {
                     if (GraphicEqDesign.Centers[k] > SampleRate * 0.46) continue;
                     float x = X(GraphicEqDesign.Centers[k], p), y = Y(Sliders[k], p);
-                    g.FillEllipse(mb, x - 3, y - 3, 6, 6);
+                    float r = 2.5f * Theme.S;
+                    g.FillEllipse(mb, x - r, y - r, 2 * r, 2 * r);
                 }
             }
             if (Dimmed)
             {
-                string msg = "Son brut : égaliseur contourné";
+                string msg = "Bypass : EQ et compresseur contournés (limiteur actif)";
                 SizeF sz = g.MeasureString(msg, Theme.UiBold);
-                using (SolidBrush b = new SolidBrush(Theme.Accent)) g.DrawString(msg, Theme.UiBold, b, p.Left + (p.Width - sz.Width) / 2, p.Top + 6);
+                using (SolidBrush b = new SolidBrush(Theme.Warn)) g.DrawString(msg, Theme.UiBold, b, p.Left + (p.Width - sz.Width) / 2, p.Top + 6);
             }
         }
     }
@@ -450,7 +527,7 @@ namespace ClairSon
             Graphics g = e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Font f = Theme.Ui;
+            Font f = Theme.Small;
             float s = f.Height / 20f;
             float side = Math.Min(Width - 44 * s, Height - 30 * s);
             if (side < 30) return;
@@ -470,7 +547,7 @@ namespace ClairSon
                 }
                 g.DrawString("entrée (dBFS)", f, dim, p.Left, p.Bottom + 2);
                 // diagonale « sans traitement »
-                using (Pen diag = new Pen(Theme.GridStrong, 1.5f) { DashStyle = DashStyle.Dash }) g.DrawLine(diag, X(-60), Y(-60), X(0), Y(0));
+                using (Pen diag = new Pen(Theme.Faint, 1f) { DashStyle = DashStyle.Dash }) g.DrawLine(diag, X(-60), Y(-60), X(0), Y(0));
                 // plafond du limiteur
                 using (Pen lim = new Pen(Theme.Bad, 1.5f) { DashStyle = DashStyle.Dot })
                 {
@@ -480,7 +557,7 @@ namespace ClairSon
                 {
                     // seuil et genou
                     float x0 = X(Params.Threshold - Params.KneeDb / 2), x1 = X(Params.Threshold + Params.KneeDb / 2);
-                    using (SolidBrush kb = new SolidBrush(Color.FromArgb(acting ? 40 : 18, Theme.Accent))) g.FillRectangle(kb, x0, p.Top, Math.Max(1, x1 - x0), p.Height);
+                    using (SolidBrush kb = new SolidBrush(Color.FromArgb(acting ? 26 : 12, Theme.Accent))) g.FillRectangle(kb, x0, p.Top, Math.Max(1, x1 - x0), p.Height);
                     using (Pen tp = new Pen(acting ? Theme.Accent : Theme.Disabled, 1.2f)) g.DrawLine(tp, X(Params.Threshold), p.Top, X(Params.Threshold), p.Bottom);
                 }
             }
@@ -491,11 +568,11 @@ namespace ClairSon
                 double x = -60 + i * 0.5;
                 pts[i] = new PointF(X(x), Y(CompressorCurve.ChainOutDb(x, Params, Raw)));
             }
-            using (Pen cp = new Pen(acting ? Theme.Accent : Theme.Disabled, 3f)) g.DrawLines(cp, pts);
-            using (SolidBrush lb = new SolidBrush(Theme.Bad)) g.DrawString("plafond −1", f, lb, p.Left + 2, Y(Processor.CeilingDb) + 1);
+            using (Pen cp = new Pen(acting ? Theme.Accent : Theme.Disabled, 2.5f * Theme.S)) { cp.LineJoin = LineJoin.Round; g.DrawLines(cp, pts); }
+            using (SolidBrush lb = new SolidBrush(Theme.Bad)) g.DrawString("plafond de sécurité −1 dBFS", f, lb, p.Left + 2, Y(Processor.CeilingDb) + 1);
             if (!acting)
             {
-                string t = Raw ? "son brut" : "compresseur arrêté";
+                string t = Raw ? "bypass" : "compresseur off";
                 using (SolidBrush b = new SolidBrush(Theme.TextDim)) g.DrawString(t, Theme.UiBold, b, p.Left + 4, p.Top + p.Height * 0.55f);
             }
             // point en direct
@@ -507,7 +584,7 @@ namespace ClairSon
                     using (SolidBrush b = new SolidBrush(Theme.Bad)) g.FillRectangle(b, lx - 6, ly - 6, 12, 12);
                     using (SolidBrush b = new SolidBrush(Theme.Bad)) g.DrawString("LIMITÉ", Theme.UiBold, b, Math.Min(lx + 8, p.Right - 60 * s), ly + 4);
                 }
-                else using (SolidBrush b = new SolidBrush(Theme.Accent2)) g.FillEllipse(b, lx - 6, ly - 6, 12, 12);
+                else { using (SolidBrush b = new SolidBrush(Theme.Accent)) g.FillEllipse(b, lx - 6, ly - 6, 12, 12); using (Pen rp = new Pen(BackColor, 2f)) g.DrawEllipse(rp, lx - 6, ly - 6, 12, 12); }
             }
         }
     }
@@ -537,14 +614,14 @@ namespace ClairSon
             Graphics g = e.Graphics;
             g.Clear(BackColor);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            Font f = Theme.Ui;
+            Font f = Theme.Small;
             float s = f.Height / 20f;
             RectangleF p = new RectangleF(34 * s, f.Height + 4, Width - 38 * s, Height - f.Height - 10);
             if (p.Height < 10) return;
             using (SolidBrush dim = new SolidBrush(Theme.TextDim))
             using (Pen grid = new Pen(Theme.Grid, 1f))
             {
-                g.DrawString("Réduction de gain (5 s)", f, dim, 0, 0);
+                g.DrawString("GR — réduction de gain (5 s)", f, dim, 0, 0);
                 for (int d = 0; d <= 24; d += 6)
                 {
                     float y = p.Top + d / 24f * p.Height;
@@ -563,7 +640,7 @@ namespace ClairSon
                 gp.AddLine(p.Left, p.Top, p.Left, p.Top);
                 gp.AddLines(pts);
                 gp.AddLine(p.Right, p.Top, p.Right, p.Top);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(70, Theme.Accent))) g.FillPath(b, gp);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb(40, Theme.Accent))) g.FillPath(b, gp);
             }
             using (Pen lp = new Pen(Theme.Accent, 2f)) g.DrawLines(lp, pts);
         }
@@ -603,7 +680,7 @@ namespace ClairSon
         {
             Graphics g = e.Graphics;
             g.Clear(BackColor);
-            Font f = Theme.Ui;
+            Font f = Theme.Small;
             int lh = f.Height;
             float top = lh + 4, bottom = Height - 2 * lh - 10;
             float barW = Math.Max(10, Width / 5f);

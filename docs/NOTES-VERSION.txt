@@ -1,4 +1,9 @@
-Installation plus simple :
-- ClairSon.exe : téléchargez-le et double-cliquez, il s'installe tout seul (sans droits administrateur).
-- Si les .exe sont bloqués : une seule ligne à coller dans PowerShell (voir MODE-EMPLOI.txt, chapitre 2).
+Nouvelle interface, plus claire :
+- en-tête : état, ce qui se passe, source, sortie et latence ; bouton Pause / Reprendre ;
+- à gauche : volume (− / +), vu-mètre avec témoin LIMITÉ, profils en cartes, Bypass, sons système ;
+- à droite : onglets EQ | Compresseur ; aide contextuelle en bas de la fenêtre au survol.
+Routing audio (bouton « Changer la source ou la sortie ») :
+- Source « Tout le PC », « Une application » (ex. seulement Teams, sans installation) ou « Câble virtuel » ;
+- Câble virtuel : ClairSon installe VB-CABLE (pilote officiel VB-Audio, avec votre accord administrateur),
+  puis vous choisissez « CABLE Input » comme haut-parleur dans Teams ou dans Windows.
 Le traitement du son est inchangé.

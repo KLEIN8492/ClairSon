@@ -42,12 +42,12 @@ namespace ClairSon
         {
             switch (s)
             {
-                case AppState.Active: return unchecked((int)0xFF2EB85C);
-                case AppState.Veille: return unchecked((int)0xFF3D8BFD);
+                case AppState.Active: return unchecked((int)0xFF3EC27A);
+                case AppState.Veille: return unchecked((int)0xFF5B9DFF);
                 case AppState.Waiting:
-                case AppState.Larsen: return unchecked((int)0xFFF08C00);
-                case AppState.Error: return unchecked((int)0xFFE03131);
-                default: return unchecked((int)0xFF8A8F98);
+                case AppState.Larsen: return unchecked((int)0xFFF0A23B);
+                case AppState.Error: return unchecked((int)0xFFF05252);
+                default: return unchecked((int)0xFF9A9EA6);
             }
         }
     }

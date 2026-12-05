@@ -185,6 +185,8 @@ namespace ClairSon
     {
         public const string Header = "format=ClairSon-reglages-1";
         public string OutputId = "", OutputName = "";
+        /// <summary>Source du son : "pc" (tout le PC), "app" (une application), "entree" (câble virtuel, entrée audio).</summary>
+        public string SourceKind = "pc", SourceApp = "", SourceAppName = "", SourceDeviceId = "", SourceDeviceName = "";
         public string PresetName = "Plat";
         public ProcessingParams Params = new ProcessingParams();
         public bool View10;
@@ -220,6 +222,12 @@ namespace ClairSon
             AppSettings s = new AppSettings();
             s.OutputId = KvDoc.GetStr(d, "sortie.id", "");
             s.OutputName = KvDoc.GetStr(d, "sortie.nom", "");
+            s.SourceKind = KvDoc.GetStr(d, "source", "pc");
+            if (s.SourceKind != "app" && s.SourceKind != "entree") s.SourceKind = "pc";
+            s.SourceApp = KvDoc.GetStr(d, "source.app", "");
+            s.SourceAppName = KvDoc.GetStr(d, "source.app.nom", "");
+            s.SourceDeviceId = KvDoc.GetStr(d, "source.entree.id", "");
+            s.SourceDeviceName = KvDoc.GetStr(d, "source.entree.nom", "");
             s.PresetName = KvDoc.GetStr(d, "prereglage", "Plat");
             s.Params = ParamsText.Read(d, new ProcessingParams());
             s.View10 = KvDoc.GetStr(d, "vue", "31") == "10";
@@ -244,6 +252,11 @@ namespace ClairSon
             sb.Append(Header).Append('\n');
             sb.Append("sortie.id=").Append(KvDoc.Escape(OutputId)).Append('\n');
             sb.Append("sortie.nom=").Append(KvDoc.Escape(OutputName)).Append('\n');
+            sb.Append("source=").Append(SourceKind).Append('\n');
+            sb.Append("source.app=").Append(KvDoc.Escape(SourceApp)).Append('\n');
+            sb.Append("source.app.nom=").Append(KvDoc.Escape(SourceAppName)).Append('\n');
+            sb.Append("source.entree.id=").Append(KvDoc.Escape(SourceDeviceId)).Append('\n');
+            sb.Append("source.entree.nom=").Append(KvDoc.Escape(SourceDeviceName)).Append('\n');
             sb.Append("prereglage=").Append(KvDoc.Escape(PresetName)).Append('\n');
             ParamsText.Write(sb, Params, true);
             sb.Append("vue=").Append(View10 ? "10" : "31").Append('\n');

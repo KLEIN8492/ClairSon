@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>ClairSon — maquette v2</title>
+<style>
+  /* Famille « client-facing » : quasi monochrome ; couleur = état.
+     bleu = vos réglages / sélection ; vert = le son passe ; orange = attention ; rouge = erreur, limiteur. */
+  :root {
+    --bg: #111214; --s1: #17181b; --s2: #1e2023; --s3: #26282c; --s4: #303237;
+    --line: rgba(255,255,255,.06); --line2: rgba(255,255,255,.11);
+    --fg: #ecedee; --dim: #9a9ea6; --faint: #686c74;
+    --blue: #5b9dff; --green: #3ec27a; --orange: #f0a23b; --red: #f05252;
+    --ease: cubic-bezier(.23,1,.32,1);
+    font: 15px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  * { box-sizing: border-box; margin: 0 }
+  body { background: #0a0a0b; color: var(--fg); display: grid; place-items: center; min-height: 100dvh; padding: 20px }
+  button { font: inherit; color: inherit; cursor: pointer }
+  .win { width: 1280px; height: 800px; background: var(--bg); border: 1px solid var(--line2); border-radius: 8px; overflow: hidden;
+         display: grid; grid-template-rows: 32px 76px 1fr 44px; }
+  .titlebar { display: flex; align-items: center; gap: 10px; padding: 0 12px; color: var(--dim); font-size: 12px; border-bottom: 1px solid var(--line) }
+  .titlebar i { width: 14px; height: 14px; border-radius: 50%; background: var(--green) }
+  .titlebar .sp { flex: 1 } .titlebar b { font-weight: 400; letter-spacing: 6px; color: var(--faint) }
+  .sp { flex: 1 }
+
+  /* ---------- 1. Est-ce que ça marche ? ---------- */
+  .head { display: flex; align-items: center; gap: 16px; padding: 0 20px; border-bottom: 1px solid var(--line) }
+  .state { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 16px 0 14px; border-radius: 999px; font-weight: 600; font-size: 16px;
+           background: color-mix(in oklab, var(--c) 15%, transparent); color: var(--c); --c: var(--green) }
+  .state .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 4px color-mix(in oklab, currentColor 25%, transparent) }
+  .state.paused { --c: var(--dim) }
+  .say { display: grid; gap: 1px }
+  .say .l1 { font-size: 15px } .say .l2 { font-size: 13px; color: var(--dim) }
+  .say a { color: var(--blue); text-decoration: none; margin-left: 6px }
+  .pause { height: 44px; padding: 0 20px; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2); display: flex; align-items: center; gap: 10px; font-size: 15px;
+           transition: transform 140ms var(--ease), background-color 140ms ease }
+  .pause:hover { background: var(--s3) } .pause:active { transform: scale(.97) }
+  .pause svg { width: 14px; height: 14px }
+  .pause.on { background: var(--fg); color: #111 }
+
+  /* ---------- corps : colonne « Écoute » + zone « Réglage fin » ---------- */
+  .body { display: grid; grid-template-columns: 360px 1fr; min-height: 0 }
+  .col { padding: 16px 20px; display: grid; align-content: start; gap: 16px; min-height: 0; overflow: hidden; border-right: 1px solid var(--line); background: var(--s1) }
+  h3 { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--faint); margin-bottom: 8px }
+
+  /* volume : la commande principale */
+  .vol .row { display: flex; align-items: center; gap: 10px }
+  .step { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line2); background: var(--s2); font-size: 22px; line-height: 1; display: grid; place-items: center;
+          transition: transform 120ms var(--ease), background-color 120ms ease }
+  .step:hover { background: var(--s3) } .step:active { transform: scale(.94) }
+  .hrail { flex: 1; height: 44px; position: relative; display: flex; align-items: center }
+  .hrail .track { position: absolute; left: 0; right: 0; height: 6px; border-radius: 3px; background: var(--s3) }
+  .hrail .fill { position: absolute; left: 0; height: 6px; border-radius: 3px; background: var(--fg) }
+  .hrail .knob { position: absolute; width: 18px; height: 30px; margin-left: -9px; border-radius: 5px; background: var(--fg); box-shadow: 0 2px 0 rgba(0,0,0,.5) }
+  .hrail .zero { position: absolute; width: 1px; height: 14px; background: var(--faint) }
+  .volval { display: flex; align-items: center; justify-content: space-between; margin-top: 4px }
+  .volval b { font-size: 28px; font-weight: 600; letter-spacing: -.01em } .volval b small { font-size: 15px; color: var(--dim); font-weight: 400; margin-left: 4px }
+  .meter { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dim) }
+  .meter .bar { width: 120px; height: 6px; border-radius: 3px; background: var(--s3); position: relative; overflow: hidden }
+  .meter .bar i { position: absolute; inset: 0 auto 0 0; width: 62%; background: var(--green) }
+  .meter .lim { padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line2); color: var(--faint) }
+
+  /* préréglages en cartes : nom + à quoi ça sert */
+  .presets { display: grid; gap: 5px }
+  .pr { text-align: left; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--s2); display: grid; grid-template-columns: 1fr auto; gap: 1px 8px;
+        transition: transform 120ms var(--ease), border-color 120ms ease, background-color 120ms ease }
+  .pr:hover { background: var(--s3) } .pr:active { transform: scale(.985) }
+  .pr b { font-weight: 600; font-size: 15px } .pr span { grid-column: 1; color: var(--dim); font-size: 13px }
+  .pr.on { border-color: var(--blue); background: color-mix(in oklab, var(--blue) 10%, var(--s2)) }
+  .pr .tag { font-style: normal; grid-row: 1 / span 2; grid-column: 2; align-self: center; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: color-mix(in oklab, var(--blue) 18%, transparent); color: var(--blue) }
+  .prfoot { display: flex; gap: 8px; margin-top: 8px }
+  .ghost { height: 34px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line2); background: transparent; color: var(--dim); font-size: 14px;
+           transition: transform 120ms var(--ease), color 120ms ease, background-color 120ms ease }
+  .ghost:hover { color: var(--fg); background: var(--s2) } .ghost:active { transform: scale(.97) }
+  .ghost.primary { color: var(--fg); border-color: var(--blue) }
+
+  /* interrupteurs en phrases */
+  .sw { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; padding: 8px 0; border-top: 1px solid var(--line) }
+  .sw b { font-weight: 500 } .sw span { color: var(--dim); font-size: 13px; grid-column: 1 }
+  .toggle { grid-row: 1 / span 2; grid-column: 2; width: 44px; height: 26px; border-radius: 999px; background: var(--s4); border: 0; position: relative; transition: background-color 160ms ease }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--fg); transition: transform 180ms var(--ease) }
+  .toggle.on { background: var(--blue) } .toggle.on::after { transform: translateX(18px) }
+
+  /* ---------- réglage fin ---------- */
+  .fine { padding: 16px 20px; display: grid; grid-template-rows: auto minmax(0,1fr); gap: 14px; min-height: 0; overflow: hidden }
+  .tabs { display: flex; align-items: center; gap: 14px }
+  .seg { display: inline-flex; padding: 3px; gap: 2px; background: var(--s1); border: 1px solid var(--line2); border-radius: 10px }
+  .seg button { height: 34px; padding: 0 14px; border: 0; border-radius: 7px; background: transparent; color: var(--dim); font-size: 14px; display: inline-flex; align-items: center; gap: 8px }
+  .seg button.on { background: var(--s3); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line2) }
+  .seg button i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint) } .seg button i.on { background: var(--green) }
+  .seg.small button { height: 30px; font-size: 13px }
+  .pane { display: none; min-height: 0; height: 100% } .pane.on { display: grid }
+
+  /* égaliseur */
+  #eq { grid-template-rows: 190px minmax(0,1fr); gap: 10px }
+  .graph { background: var(--s1); border: 1px solid var(--line); border-radius: 10px; overflow: hidden }
+  .graph svg { width: 100%; height: 100%; display: block }
+  .faders { background: var(--s1); border: 1px solid var(--line); border-radius: 10px; padding: 10px 10px 8px; display: grid; grid-template-columns: 56px 1px 1fr; gap: 12px; min-height: 0 }
+  .bands { display: grid; gap: 0; grid-template-rows: minmax(0,1fr) 20px 22px; min-height: 0 }
+  .bandrow { display: grid; min-height: 0; grid-template-rows: minmax(0,1fr) }
+  .f { display: grid; justify-items: center; min-height: 0; position: relative }
+  .rail { position: relative; width: 4px; height: 100%; border-radius: 2px; background: var(--s3) }
+  .rail .z { position: absolute; left: -7px; right: -7px; top: 50%; height: 1px; background: var(--line2) }
+  .rail .fill { position: absolute; left: 0; right: 0; border-radius: 2px; background: var(--blue) }
+  .rail .cap { position: absolute; left: 50%; width: 22px; height: 10px; margin: -5px 0 0 -11px; border-radius: 3px; background: var(--fg); box-shadow: 0 1px 0 rgba(0,0,0,.5);
+               transition: transform 120ms var(--ease) }
+  .f:hover .cap { transform: scale(1.12) }
+  .f.sel .cap { outline: 2px solid var(--blue); outline-offset: 2px }
+  .labs { display: grid; font-size: 11px; color: var(--dim); text-align: center; align-items: center }
+  .zones { display: grid; grid-template-columns: 7fr 13fr 11fr; gap: 6px; font-size: 12px }
+  .zones div { border-top: 2px solid var(--line2); padding-top: 3px; color: var(--dim); text-align: center }
+  .zones .voice { border-color: var(--green); color: var(--fg) }
+  .pre { display: grid; min-height: 0; grid-template-rows: auto minmax(0,1fr) auto; justify-items: center; gap: 6px; font-size: 12px; color: var(--dim) }
+  .pre b { color: var(--fg); font-weight: 500 }
+  .vsep { background: var(--line) }
+
+  /* compresseur */
+  #comp { grid-template-columns: 1fr 360px; gap: 18px; align-content: start }
+  .card { background: var(--s1); border: 1px solid var(--line); border-radius: 10px; padding: 16px }
+  .bigsw { display: grid; grid-template-columns: 1fr auto; gap: 4px 14px; align-items: center }
+  .bigsw b { font-size: 17px; font-weight: 600 } .bigsw span { color: var(--dim); font-size: 14px; grid-column: 1 }
+  .intens { margin-top: 18px }
+  .intens .seg { width: 100% } .intens .seg button { flex: 1; justify-content: center; height: 40px; font-size: 15px }
+  .intens p { color: var(--dim); font-size: 13px; margin-top: 8px }
+  details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 12px }
+  summary { cursor: pointer; color: var(--dim); font-size: 14px; list-style: none } summary::before { content: "▸ " } details[open] summary::before { content: "▾ " }
+  .hs { display: grid; grid-template-columns: 110px 1fr 70px; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px }
+  .hs .t { height: 4px; border-radius: 2px; background: var(--s3); position: relative } .hs .t i { position: absolute; inset: 0 auto 0 0; background: var(--blue); border-radius: 2px }
+  .hs .t u { position: absolute; top: -6px; width: 10px; height: 16px; margin-left: -5px; border-radius: 3px; background: var(--fg) }
+  .hs em { font-style: normal; text-align: right; color: var(--dim) }
+  .cg svg { width: 100%; display: block }
+  .cg p { color: var(--dim); font-size: 13px; margin-top: 8px }
+
+  /* ---------- barre d'aide ---------- */
+  .foot { display: flex; align-items: center; gap: 14px; padding: 0 20px; border-top: 1px solid var(--line); background: var(--s1); font-size: 13px; color: var(--dim) }
+  .foot .help { display: flex; align-items: center; gap: 8px; min-width: 0 }
+  .foot .help i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--line2); display: grid; place-items: center; font-style: normal; font-size: 11px; flex: none }
+  .foot .help span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: opacity 120ms ease }
+  .foot .link { background: none; border: 0; color: var(--dim); font-size: 13px; padding: 6px 8px; border-radius: 6px } .foot .link:hover { color: var(--fg); background: var(--s2) }
+
+  .note { position: fixed; left: 20px; bottom: 10px; color: #777; font: 12px system-ui }
+</style>
+
+<div class="win">
+  <div class="titlebar"><i></i>ClairSon<span class="sp"></span><b>— ▢ ✕</b></div>
+
+  <!-- 1. Est-ce que ça marche ? -->
+  <div class="head">
+    <div class="state" id="state"><span class="dot"></span><span id="stateT">Actif</span></div>
+    <div class="say">
+      <div class="l1" id="say1">Le son du PC est traité et envoyé aux prothèses.</div>
+      <div class="l2">Sortie : Phonak Audéo (Stéréo) · latence 26 ms<a href="#" data-h="Choisissez la sortie STÉRÉO des prothèses (pas « mains libres »).">Changer</a></div>
+    </div>
+    <span class="sp"></span>
+    <button class="pause" id="pause" data-h="Coupe l'envoi : les prothèses repassent en mode normal et cessent d'amplifier le bruit ambiant.">
+      <svg viewBox="0 0 14 14"><rect x="2" y="1" width="3.5" height="12" rx="1" fill="currentColor"/><rect x="8.5" y="1" width="3.5" height="12" rx="1" fill="currentColor"/></svg>
+      <span>Mettre en pause</span></button>
+  </div>
+
+  <div class="body">
+    <!-- 2. Écoute : ce qu'on touche tous les jours -->
+    <div class="col">
+      <section class="vol" data-h="Boutons − / + : 1 dB par clic. Le son ne dépasse jamais −1 dBFS.">
+        <h3>Volume de sortie</h3>
+        <div class="row">
+          <button class="step" id="vminus" aria-label="Moins fort">−</button>
+          <div class="hrail"><div class="track"></div><div class="zero" style="left:71.4%"></div><div class="fill" id="vfill"></div><div class="knob" id="vknob"></div></div>
+          <button class="step" id="vplus" aria-label="Plus fort">+</button>
+        </div>
+        <div class="volval"><b id="vval">+2<small>dB</small></b>
+          <div class="meter" data-h="Niveau envoyé aux prothèses. « LIMITÉ » s'allume quand la sécurité réduit un son trop fort."><div class="bar"><i></i></div><span class="lim">LIMITÉ</span></div></div>
+      </section>
+
+      <section>
+        <h3>Profils</h3>
+        <div class="presets" id="presets">
+          <button class="pr" data-h="Aucune correction : le son tel quel."><b>Plat</b><span>Aucune correction</span></button>
+          <button class="pr" data-h="Remonte les basses fréquences."><b>Graves +</b><span>Low shelf +6 dB sous 200 Hz</span></button>
+          <button class="pr on" data-h="Met en avant 1 à 4 kHz, là où se trouvent les consonnes."><b>Voix claire</b><span>Présence 1–4 kHz, intelligibilité</span><em class="tag">modifié</em></button>
+          <button class="pr" data-h="Voix claire + régularité du volume entre les participants."><b>Teams</b><span>Voix + compresseur 3:1</span></button>
+          <button class="pr" data-h="Vos propres réglages enregistrés."><b>Bureau Paul</b><span>Profil utilisateur</span></button>
+        </div>
+        <div class="prfoot"><button class="ghost primary" data-h="Garde vos modifications sous un nouveau nom.">Enregistrer sous…</button><button class="ghost" data-h="Annule vos modifications et revient au son « Voix claire » d'origine.">Revenir à l'original</button></div>
+      </section>
+
+      <section>
+        <div class="sw" data-h="Bypass du traitement pour comparer A/B. Le limiteur −1 dBFS reste actif."><b>Bypass</b><span>EQ et compresseur off (limiteur toujours actif)</span><button class="toggle" id="raw"></button></div>
+        <div class="sw" data-h="Sur « non », l'envoi est coupé pendant chaque bip de Windows ; le bip reste sur les haut-parleurs du PC."><b>Sons système → prothèses</b><span>Bips et notifications Windows</span><button class="toggle"></button></div>
+      </section>
+    </div>
+
+    <!-- 3. Réglage fin : ce qu'on règle une fois -->
+    <div class="fine">
+      <div class="tabs">
+        <div class="seg" id="tabs">
+          <button class="on" data-p="eq" data-h="EQ graphique 31 bandes (1/3 d'octave), ±15 dB, réponse réelle affichée.">EQ</button>
+          <button data-p="comp" data-h="Compresseur à genou souple, détection crête.">Compresseur <i class="on"></i></button>
+        </div>
+        <span style="color:var(--dim);font-size:14px" id="info">Glissez un curseur, ou utilisez la molette.</span>
+        <span class="sp"></span>
+        <div class="seg small" id="view" data-h="10 curseurs (simple) ou 31 (précis) : ils règlent les mêmes valeurs.">
+          <button class="on" data-n="10">10 bandes</button><button data-n="31">31 bandes</button></div>
+        <button class="ghost" id="flat" data-h="Remet tous les curseurs à 0.">Flat</button>
+      </div>
+
+      <div class="pane on" id="eq">
+        <div class="graph"><svg viewBox="0 0 1000 200" preserveAspectRatio="none" id="g"></svg></div>
+        <div class="faders">
+          <div class="pre" data-h="Gain avant EQ, −24 à +6 dB. À baisser si le limiteur travaille souvent.">
+            <span>Pré-gain</span><div class="rail" style="height:100%"><div class="z" style="top:20%"></div><div class="cap" style="top:20%"></div></div><b>0 dB</b></div>
+          <div class="vsep"></div>
+          <div class="bands">
+            <div class="bandrow" id="bandrow"></div>
+            <div class="labs" id="labs"></div>
+            <div class="zones" id="zones"><div>Graves</div><div class="voice">Médiums — zone utile 250 Hz–4 kHz</div><div>Aigus</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pane" id="comp">
+        <div class="card">
+          <div class="bigsw"><b>Compresseur</b><span>Genou souple · GR actuelle <b style="color:var(--fg);font-size:14px">−4,2 dB</b></span><button class="toggle on"></button></div>
+          <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:4px">
+            <div class="hs"><span>Seuil</span><div class="t"><i style="width:60%"></i><u style="left:60%"></u></div><em>−24 dB</em></div>
+            <div class="hs"><span>Ratio</span><div class="t"><i style="width:12%"></i><u style="left:12%"></u></div><em>3,0:1</em></div>
+            <div class="hs"><span>Attaque</span><div class="t"><i style="width:5%"></i><u style="left:5%"></u></div><em>10 ms</em></div>
+            <div class="hs"><span>Release</span><div class="t"><i style="width:24%"></i><u style="left:24%"></u></div><em>250 ms</em></div>
+            <div class="hs"><span>Knee</span><div class="t"><i style="width:50%"></i><u style="left:50%"></u></div><em>6 dB</em></div>
+            <div class="hs"><span>Makeup</span><div class="t"><i style="width:16%"></i><u style="left:16%"></u></div><em>+4 dB</em></div>
+          </div>
+        </div>
+        <div class="card cg">
+          <svg viewBox="0 0 320 320" id="cg"></svg>
+          <p>Courbe de transfert (compensation et volume inclus). Point = signal actuel.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Aide en contexte -->
+  <div class="foot">
+    <div class="help"><i>?</i><span id="help">Passez la souris sur un réglage pour savoir à quoi il sert.</span></div>
+    <span class="sp"></span>
+    <button class="link" data-h="Options, veille automatique, diagnostic à copier pour le support.">Paramètres</button>
+    <button class="link" data-h="Ouvre le mode d'emploi.">Aide</button>
+  </div>
+</div>
+<div class="note">Maquette v3 — vocabulaire pro, interactive (onglets, interrupteurs, préréglages, volume, aide au survol)</div>
+
+<script>
+  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const L31 = ["20","25","31","40","50","63","80","100","125","160","200","250","315","400","500","630","800","1k","1,25k","1,6k","2k","2,5k","3,15k","4k","5k","6,3k","8k","10k","12,5k","16k","20k"];
+  const L10 = ["31","63","125","250","500","1k","2k","4k","8k","16k"];
+  let eq = [0,0,-1,-2,-3,-3,-2,-1,0,0,0.5,1,1.5,2,2.5,3,3,3.5,4,4.5,4.5,5,5,4.5,4,3,2,1,0,0,0], n = 10, sel = 20, vol = 2;
+
+  function draw() {
+    const vals = n === 31 ? eq : L10.map((_, o) => { const c = 2 + o * 3; return (eq[c-1] + eq[c] + (eq[c+1] ?? eq[c])) / 3 });
+    const labs = n === 31 ? L31 : L10;
+    $("#bandrow").style.gridTemplateColumns = $("#labs").style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+    $("#bandrow").innerHTML = vals.map((v, i) => { const p = 50 - v / 15 * 50, f = v >= 0 ? `top:${p}%;bottom:50%` : `top:50%;bottom:${100-p}%`;
+      const hz = labs[i].replace("k", " kHz").replace(/^(\d+)$/, "$1 Hz");
+      return `<div class="f${(n===31?i===sel:i===6)?" sel":""}" data-h="${hz} : glisser, molette ±0,5 dB, double-clic = 0." data-hz="${hz}" data-v="${v}"><div class="rail"><div class="z"></div><div class="fill" style="${f}"></div><div class="cap" style="top:${p}%"></div></div></div>` }).join("");
+    $("#labs").innerHTML = labs.map((l, i) => `<span style="${n===31&&i%2?"color:var(--faint)":""}">${n===31&&i%2?"·":l}</span>`).join("");
+    $("#zones").style.gridTemplateColumns = n === 31 ? "11fr 12fr 8fr" : "3fr 5fr 2fr";
+    // graphe
+    const W = 1000, H = 200, x = i => 46 + i / 30 * (W - 70), y = d => H / 2 - d / 15 * (H / 2 - 16);
+    let s = `<rect x="${x(11)}" y="0" width="${x(23)-x(11)}" height="${H}" fill="rgba(62,194,122,.05)"/>`;
+    for (const d of [-12,-6,0,6,12]) s += `<line x1="46" x2="${W-24}" y1="${y(d)}" y2="${y(d)}" stroke="rgba(255,255,255,${d?0.05:0.13})"/><text x="36" y="${y(d)+4}" fill="#686c74" font-size="11" text-anchor="end">${d>0?"+"+d:d} dB</text>`;
+    let sp = `M46 ${H}`; for (let i = 0; i <= 30; i++) sp += ` L${x(i)} ${H - 24 - 60 * Math.exp(-(((i-12)/9)**2)) - 6*Math.sin(i*1.7)}`; sp += ` L${x(30)} ${H} Z`;
+    s += `<path d="${sp}" fill="rgba(255,255,255,.05)"/>`;
+    s += `<path d="${eq.map((v,i)=>(i?"L":"M")+x(i)+" "+y(v)).join(" ")}" fill="none" stroke="#5b9dff" stroke-width="2.5" stroke-linejoin="round"/>`;
+    s += `<text x="${W-24}" y="16" fill="#686c74" font-size="11" text-anchor="end">bleu : réponse réelle de l'EQ · gris : spectre de sortie</text>`;
+    $("#g").innerHTML = s;
+  }
+  draw();
+
+  $("#view").onclick = e => { const b = e.target.closest("button"); if (!b) return; $$("#view button").forEach(x => x.classList.toggle("on", x === b)); n = +b.dataset.n; draw() };
+  $("#tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; $$("#tabs button").forEach(x => x.classList.toggle("on", x === b)); $$(".pane").forEach(p => p.classList.toggle("on", p.id === b.dataset.p));
+    const eqOn = b.dataset.p === "eq"; $("#view").style.visibility = $("#flat").style.visibility = eqOn ? "visible" : "hidden";
+    $("#info").textContent = eqOn ? "Glissez un curseur, ou utilisez la molette." : "Seuil −24 dB · ratio 3:1 · attaque 10 ms · release 250 ms" };
+  $("#presets").onclick = e => { const b = e.target.closest(".pr"); if (!b) return; $$(".pr").forEach(x => x.classList.toggle("on", x === b)); $$(".pr .tag").forEach(t => t.remove()) };
+  $$(".toggle").forEach(t => t.onclick = () => t.classList.toggle("on"));
+  $("#flat").onclick = () => { eq = eq.map(() => 0); draw() };
+  $("#pause").onclick = () => { const p = $("#pause").classList.toggle("on"); $("#pause span").textContent = p ? "Reprendre" : "Mettre en pause";
+    $("#state").classList.toggle("paused", p); $("#stateT").textContent = p ? "En pause" : "Actif";
+    $("#say1").textContent = p ? "Rien n'est envoyé : les prothèses fonctionnent normalement." : "Le son du PC est traité et envoyé aux prothèses." };
+  function setVol(v) { vol = Math.max(-30, Math.min(12, v)); const p = (vol + 30) / 42 * 100; $("#vfill").style.width = p + "%"; $("#vknob").style.left = p + "%";
+    $("#vval").innerHTML = (vol > 0 ? "+" : vol < 0 ? "−" : "") + Math.abs(vol) + "<small>dB</small>" }
+  setVol(vol); $("#vminus").onclick = () => setVol(vol - 1); $("#vplus").onclick = () => setVol(vol + 1);
+  document.addEventListener("mouseover", e => { const h = e.target.closest("[data-h]"); $("#help").textContent = h ? h.dataset.h : "Passez la souris sur un réglage pour savoir à quoi il sert.";
+    const f = e.target.closest(".f"); if (f) $("#info").innerHTML = `<b style="color:var(--fg);font-weight:500">${f.dataset.hz}</b> : ${(+f.dataset.v>0?"+":"")+(+f.dataset.v).toFixed(1).replace(".",",")} dB` });
+  // graphe du compresseur
+  (() => { const S = 320, m = 34, X = d => m + (d + 60) / 60 * (S - m - 10), Y = d => S - m - (d + 60) / 60 * (S - m - 10);
+    let s = ""; for (const d of [-60,-48,-36,-24,-12,0]) s += `<line x1="${X(d)}" x2="${X(d)}" y1="${Y(0)}" y2="${Y(-60)}" stroke="rgba(255,255,255,.05)"/><line x1="${X(-60)}" x2="${X(0)}" y1="${Y(d)}" y2="${Y(d)}" stroke="rgba(255,255,255,.05)"/><text x="${m-6}" y="${Y(d)+4}" font-size="10" fill="#686c74" text-anchor="end">${d}</text>`;
+    s += `<line x1="${X(-60)}" y1="${Y(-60)}" x2="${X(0)}" y2="${Y(0)}" stroke="rgba(255,255,255,.18)" stroke-dasharray="4 4"/>`;
+    s += `<line x1="${X(-60)}" x2="${X(0)}" y1="${Y(-1)}" y2="${Y(-1)}" stroke="#f05252" stroke-dasharray="2 3"/><text x="${X(-58)}" y="${Y(-1)+13}" font-size="10" fill="#f05252">plafond de sécurité −1</text>`;
+    let p = ""; for (let d = -60; d <= 0; d += 1) { const o = (d < -24 ? d : -24 + (d + 24) / 3) + 4; p += (p ? "L" : "M") + X(d) + " " + Y(Math.min(-1, o)) }
+    s += `<path d="${p}" fill="none" stroke="#5b9dff" stroke-width="2.5"/><circle cx="${X(-18)}" cy="${Y(-24+6/3+4)}" r="6" fill="#5b9dff" stroke="#111214" stroke-width="2"/>`;
+    s += `<text x="${X(-30)}" y="${S-8}" font-size="10" fill="#686c74" text-anchor="middle">entrée (dB)</text>`;
+    $("#cg").innerHTML = s })();
+</script>

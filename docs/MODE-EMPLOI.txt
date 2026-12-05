@@ -1,22 +1,40 @@
 ClairSon — mode d'emploi
 ========================
 
-ClairSon capte tout le son du PC (Teams, vidéos, navigateur…), le corrige
-(égaliseur, compresseur, limiteur) et l'envoie aux prothèses auditives Bluetooth.
-Il ne demande aucun droit administrateur et n'installe rien dans Windows.
+ClairSon capte le son du PC (Teams, vidéos, navigateur…), le traite
+(pré-gain, EQ 31 bandes, compresseur, limiteur −1 dBFS) et l'envoie aux prothèses
+auditives Bluetooth. Il ne demande aucun droit administrateur. Seul le câble virtuel
+(facultatif, voir 1c) installe un pilote, avec votre autorisation.
 
 
-1. LE MONTAGE (important)
--------------------------
-- Sortie par défaut de Windows : les HAUT-PARLEURS DU PC, son coupé.
-  (icône du son près de l'horloge > choisir les haut-parleurs ; couper le son est permis)
-- Dans Teams : micro et haut-parleur DU PC. Si Teams utilise le micro des prothèses,
-  Windows les passe en « mains libres » et la qualité devient celle d'un téléphone.
-- Dans ClairSon, liste « Sortie » : la sortie STÉRÉO des prothèses
-  (pas celle marquée « mains libres » / « Hands-Free »).
-- Ne mettez jamais les prothèses en sortie par défaut de Windows : ce serait un larsen.
-  ClairSon le détecte, arrête l'envoi tout de suite et, si l'option est active
-  (elle l'est par défaut), remet les haut-parleurs du PC en sortie par défaut et reprend.
+1. LE ROUTING (important) — bouton « Changer la source ou la sortie »
+---------------------------------------------------------------------
+SORTIE : la sortie STÉRÉO des prothèses (pas celle marquée « mains libres » /
+« Hands-Free »). Dans Teams, gardez le micro DU PC : si Teams utilise le micro des
+prothèses, Windows les passe en « mains libres » (qualité téléphone).
+
+SOURCE : trois choix.
+a) Tout le PC — ClairSon capte la sortie par défaut de Windows.
+   Montage : sortie par défaut = HAUT-PARLEURS DU PC, son coupé (permis).
+   Ne mettez jamais les prothèses en sortie par défaut : ce serait un larsen.
+   ClairSon le détecte, coupe l'envoi et (option active par défaut) remet les
+   haut-parleurs du PC en sortie par défaut, puis reprend.
+b) Une application — seulement Teams (ou l'application choisie, avec ses
+   sous-processus). Le reste du PC n'arrive pas dans les prothèses.
+   L'application doit avoir joué un son pour apparaître dans la liste (« Actualiser »).
+   Aucune installation. Laissez-la sur les haut-parleurs du PC.
+c) Câble virtuel — ClairSon devient une « carte son » que l'on choisit comme
+   haut-parleur dans Teams ou dans Windows.
+   - Bouton « Installer VB-CABLE (droits admin)… » : ClairSon télécharge le pilote
+     officiel sur vb-audio.com (VB-Audio, gratuit, signé Microsoft), vérifie sa
+     signature puis lance son installateur. Windows demande l'autorisation
+     administrateur ; cliquez « Install Driver ». Redémarrez le PC si demandé.
+   - Dans Teams : Paramètres > Appareils > Haut-parleur = « CABLE Input ».
+     Ou pour tout le PC : bouton « Faire de CABLE Input la sortie par défaut ».
+   - ClairSon lit « CABLE Output », traite et envoie aux prothèses.
+   - Astuce : renommez « CABLE Input » en « ClairSon » (Paramètres Windows > Son >
+     CABLE Input > Renommer) : vous choisirez alors « ClairSon » dans Teams.
+   - Pour retirer le pilote : Paramètres Windows > Applications > VB-Audio Virtual Cable.
 
 
 2. INSTALLATION (une seule fois, sans droits administrateur)
@@ -48,56 +66,61 @@ b) Clic droit > « Extraire tout… », puis dans le dossier ClairSon :
    clic droit sur « Installer.ps1 » > « Exécuter avec PowerShell ».
    Si vous avez reçu ClairSon par mail, suivez plutôt LISEZ-MOI-EN-PREMIER.txt.
 
-Au premier lancement, choisissez la sortie stéréo des prothèses dans « Sortie ».
+Au premier lancement, la fenêtre « Routing audio » s'ouvre : choisissez la source
+et la sortie stéréo des prothèses.
 
 Ensuite, ClairSon démarre seul à l'ouverture de session, réduit près de l'horloge.
 
 
 3. UTILISATION
 --------------
-En haut :
-- L'état (couleur ET texte) et la sortie utilisée :
-    Actif (vert)                    le son passe
-    En veille (bleu)                pas de son : l'envoi est arrêté
-    En pause (gris)                 vous avez demandé la pause
-    En attente des prothèses (orange) absentes ou déconnectées : nouvel essai toutes les 2 s
-    Larsen évité (orange)           les prothèses étaient en sortie par défaut
-    Erreur (rouge)                  message explicite
-- « Sons Windows : oui/non » : les bips de Windows vont-ils aux prothèses ?
-- « Prothèses actives / en pause » : la pause coupe complètement l'envoi ; les prothèses
-  repassent en mode normal et cessent d'amplifier le bruit ambiant. La pause ne survit
-  pas à un redémarrage : ClairSon redémarre toujours actif.
-- « Son traité / Son brut » : pour comparer. En son brut, seul le limiteur agit.
-- « Paramètres » : options et diagnostic.
+EN-TÊTE : l'état (couleur ET texte), la phrase qui dit ce qui se passe, la source,
+la sortie et la latence.
+    Actif (vert)                      le son passe
+    En veille (bleu)                  pas de son : l'envoi est arrêté
+    En pause (gris)                   vous avez demandé la pause
+    En attente (orange)               prothèses ou application absentes : nouvel essai
+    Larsen évité (orange)             les prothèses étaient en sortie par défaut
+    Erreur (rouge)                    message explicite
+- « Mettre en pause / Reprendre » : la pause coupe complètement l'envoi ; les prothèses
+  repassent en mode normal. ClairSon redémarre toujours actif.
 
-Préréglages : Plat, Graves +, Voix claire, Teams (fournis, non modifiables) et les vôtres.
-Bouton « Gérer » : enregistrer, enregistrer sous, renommer, supprimer.
-La mention « (modifié) » apparaît dès qu'un réglage diffère du préréglage choisi.
-Le volume ne fait pas partie des préréglages : changer de préréglage ne le modifie pas.
+COLONNE DE GAUCHE
+- Volume de sortie : boutons − / + (1 dB), curseur, molette (0,5 dB). Le vu-mètre est
+  vert quand le son passe ; « LIMITÉ » s'allume en rouge quand le limiteur agit.
+- Profils : Plat, Graves +, Voix claire, Teams (fournis) et les vôtres. Un profil =
+  EQ + compresseur ; le volume n'en fait pas partie. « modifié » apparaît dès qu'un
+  réglage diffère du profil. « Enregistrer sous… » crée un profil ; « Revenir à
+  l'original » annule les retouches ; « Gérer » : enregistrer, renommer, supprimer.
+- Bypass : compare avec le son d'origine (EQ et compresseur contournés, limiteur actif).
+- Sons système → prothèses : les bips et notifications de Windows vont-ils aux prothèses ?
 
-Égaliseur : 31 bandes (tiers d'octave) ou 10 bandes (une par octave ; chaque curseur
-déplace les 3 bandes de son octave). Les deux vues règlent les mêmes valeurs.
-- glisser, ou molette (±0,5 dB), ou flèches du clavier ;
-- double-clic : remet la bande à 0 ;
-- « Remettre à plat » : tout à 0.
-La courbe jaune est la réponse réelle ; le fond bleu est le spectre du son envoyé.
-Le trait vert en bas marque la zone utile des prothèses (250 Hz – 4 kHz).
+ONGLET EQ
+- Graphe : courbe bleue = réponse réelle de l'EQ ; gris = spectre du son envoyé ;
+  zone verte = 250 Hz – 4 kHz, là où se joue la compréhension de la voix.
+- Pré-gain (−24 à +6 dB) avant l'EQ : baissez-le si vous boostez beaucoup.
+- 31 bandes (tiers d'octave) ou 10 bandes (une par octave, chaque curseur déplace
+  ses 3 bandes). Glisser, molette ±0,5 dB, flèches ; double-clic = 0 ; « Flat » = tout à 0.
 
-Compresseur : rapproche les sons faibles et forts (voix plus régulière).
-Le graphe montre ce que fait réellement le traitement : entrée → sortie, avec seuil,
-genou, compensation, volume et plafond du limiteur (−1 dBFS). Le point bleu est le son
-en direct ; il devient un carré rouge marqué « LIMITÉ » quand le limiteur agit.
+ONGLET COMPRESSEUR (la pastille verte sur l'onglet = compresseur en marche)
+- Seuil, Ratio, Attaque, Release, Knee, Makeup ; la GR (réduction de gain) actuelle
+  s'affiche sous l'interrupteur et dans l'historique de 5 s.
+- Courbe de transfert : entrée → sortie, makeup, volume et plafond du limiteur inclus.
+  Le point suit le son en direct.
+
+PIED DE FENÊTRE : survolez un réglage, son explication s'affiche en bas.
+« Paramètres » : options et diagnostic. « Aide » : ce mode d'emploi.
 
 Sécurité de vos oreilles :
-- le son envoyé ne dépasse JAMAIS −1 dBFS (limiteur toujours actif, même en son brut) ;
-- chaque changement de volume, de préréglage ou de mode se fait en douceur (30 ms au moins) ;
+- le son envoyé ne dépasse JAMAIS −1 dBFS (limiteur toujours actif, même en bypass) ;
+- chaque changement de volume, de profil ou de mode se fait en douceur (30 ms au moins) ;
 - au démarrage, le volume reprend votre dernier réglage ;
 - ClairSon ne modifie jamais le volume ni la sourdine de Windows.
 
 Fermer la fenêtre (croix) la réduit près de l'horloge : le son continue.
 Pour arrêter ClairSon : clic droit sur l'icône > Quitter.
-Icône près de l'horloge : double-clic = ouvrir ; clic droit = pause, son brut, sons de
-Windows, préréglages, quitter. Sa couleur suit l'état.
+Icône près de l'horloge : double-clic = ouvrir ; clic droit = pause, bypass, sons
+système, profils, routing audio, quitter. Sa couleur suit l'état.
 
 
 4. VEILLE AUTOMATIQUE
